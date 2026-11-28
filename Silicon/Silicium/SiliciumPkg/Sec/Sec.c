@@ -161,6 +161,104 @@ SecHold (
   } while ((Now - Start) < Ticks);
 }
 
+
+//
+// liuqin bring-up: a self-contained hex text console. SEC has no working debug port on
+// this board, so progress and EFI_STATUS codes are drawn straight into the scan-out
+// buffer with a 5x7 font. No library calls, no font files, no allocation.
+//
+STATIC CONST UINT8  mHexFont[16][7] = {
+  { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E },  // 0
+  { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E },  // 1
+  { 0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F },  // 2
+  { 0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E },  // 3
+  { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 },  // 4
+  { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E },  // 5
+  { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E },  // 6
+  { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 },  // 7
+  { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E },  // 8
+  { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C },  // 9
+  { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 },  // A
+  { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E },  // B
+  { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E },  // C
+  { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C },  // D
+  { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F },  // E
+  { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 },  // F
+};
+
+#define LOG_SCALE   6
+#define LOG_X0      40
+#define LOG_Y0      2200
+#define LOG_LINE    60
+
+STATIC
+VOID
+SecLogHex (
+  IN UINTN  Stage,
+  IN UINT64 Value
+  )
+{
+  volatile UINT32  *Fb;
+  UINTN            X;
+  UINTN            Y;
+  UINTN            Row;
+  UINTN            Col;
+  UINTN            Digit;
+  UINTN            Glyph;
+  UINT8            Bits;
+  UINT64           V;
+
+  Fb  = (volatile UINT32 *)(UINTN)0xB8000000ULL;
+  X   = LOG_X0;
+  Row = LOG_Y0 + (LOG_LINE * (Stage % 8));
+
+  // 每行先清一块底色，避免和上一次的痕迹混淆
+  for (Y = Row; Y < Row + (7 * LOG_SCALE) + 4; Y++) {
+    for (Col = X; Col < X + (11 * 6 * LOG_SCALE); Col++) {
+      Fb[(Y * 1800) + Col] = 0xFF101010;
+    }
+  }
+
+  // 两位 stage 号
+  for (Digit = 0; Digit < 2; Digit++) {
+    Glyph = (UINTN)((Stage >> (4 * (1 - Digit))) & 0xF);
+    for (Y = 0; Y < 7; Y++) {
+      Bits = mHexFont[Glyph][Y];
+      for (Col = 0; Col < 5; Col++) {
+        if ((Bits >> (4 - Col)) & 1) {
+          for (UINTN Sy = 0; Sy < LOG_SCALE; Sy++) {
+            for (UINTN Sx = 0; Sx < LOG_SCALE; Sx++) {
+              Fb[(((Row + (Y * LOG_SCALE)) + Sy) * 1800) + X + (Col * LOG_SCALE) + Sx] = 0xFFFFFFFF;
+            }
+          }
+        }
+      }
+    }
+    X += 6 * LOG_SCALE;
+  }
+
+  X += 2 * LOG_SCALE;   // 间隔
+
+  // 八位十六进制值
+  for (Digit = 0; Digit < 8; Digit++) {
+    V     = (Value >> (4 * (7 - Digit))) & 0xF;
+    Glyph = (UINTN)V;
+    for (Y = 0; Y < 7; Y++) {
+      Bits = mHexFont[Glyph][Y];
+      for (Col = 0; Col < 5; Col++) {
+        if ((Bits >> (4 - Col)) & 1) {
+          for (UINTN Sy = 0; Sy < LOG_SCALE; Sy++) {
+            for (UINTN Sx = 0; Sx < LOG_SCALE; Sx++) {
+              Fb[(((Row + (Y * LOG_SCALE)) + Sy) * 1800) + X + (Col * LOG_SCALE) + Sx] = 0xFFFFC000;
+            }
+          }
+        }
+      }
+    }
+    X += 6 * LOG_SCALE;
+  }
+}
+
 STATIC
 VOID
 SecBand (
@@ -204,16 +302,19 @@ SecMain (VOID)
   EFI_STATUS Status;
 
   SecBand (0, BAND_GREEN);
+  SecLogHex (0, 0);
   SecHold (2);
 
   // Do Platform Specific Initialization
   PlatformInitialize ();
   SecBand (1, BAND_YELLOW);
+  SecLogHex (1, 0);
 
 #ifndef MDEPKG_NDEBUG
   // Initialize Serial Port
   Status = SerialPortInitialize ();
   SecBand (2, BAND_BLUE);
+  SecLogHex (2, (UINT64)Status);
   if (EFI_ERROR (Status)) {
     //
     // liuqin: a debug console that cannot initialise must not take the firmware down.
@@ -221,6 +322,7 @@ SecMain (VOID)
     // frame-buffer debug port was unavailable. Flag it and carry on.
     //
     SecBand (30, BAND_RED);
+  SecLogHex (10, (UINT64)Status);
     SecHold (1);
   }
 
@@ -235,6 +337,7 @@ SecMain (VOID)
   // Initialize Memory
   Status = InitializeMemory ();
   SecBand (3, BAND_MAGENTA);
+  SecLogHex (3, (UINT64)Status);
   if (EFI_ERROR (Status)) {
     return;
   }
@@ -250,6 +353,7 @@ SecMain (VOID)
   // Initialize Platform HOBs
   Status = PlatformPeim ();
   SecBand (4, BAND_ORANGE);
+  SecLogHex (4, (UINT64)Status);
   DEBUG ((EFI_D_WARN, "SEC: platform HOBs done (%r)\n", Status));
   if (EFI_ERROR (Status)) {
     return;
@@ -265,6 +369,7 @@ SecMain (VOID)
 
   CheckHobList ();
   SecBand (5, BAND_WHITE);
+  SecLogHex (5, 0);
 
   // Run Library Cconstructors
   DEBUG ((EFI_D_WARN, "SEC: constructor debug\n"));
@@ -272,6 +377,7 @@ SecMain (VOID)
   BaseDebugLibSerialPortConstructor ();
 #endif
   SecBand (6, BAND_RED);
+  SecLogHex (6, 0);
 
   DEBUG ((EFI_D_WARN, "SEC: constructor guided-section\n"));
   ExtractGuidedSectionLibConstructor ();
@@ -282,17 +388,20 @@ SecMain (VOID)
   DEBUG ((EFI_D_WARN, "SEC: constructor lzma\n"));
   LzmaDecompressLibConstructor ();
   SecBand (9, BAND_YELLOW);
+  SecLogHex (7, 0);
   DEBUG ((EFI_D_WARN, "SEC: constructors done\n"));
   CheckHobList ();
 
   // Decompress all FVs
   Status = DecompressFirstFv ();
   SecBand (10, BAND_BLUE);
+  SecLogHex (8, (UINT64)Status);
   DEBUG ((EFI_D_WARN, "SEC: FV decompressed (%r)\n", Status));
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "Failed to Decompress FV! Status = %r\n", Status));
     /* liuqin: freeze so the panel shows FV decompression is the failure. */
     SecBand (32, BAND_RED);
+  SecLogHex (11, (UINT64)Status);
     SecHold (600);
     return;
   }
@@ -300,6 +409,7 @@ SecMain (VOID)
   // Load DXE Core
   DEBUG ((EFI_D_WARN, "SEC: loading DXE core\n"));
   SecBand (11, BAND_MAGENTA);
+  SecLogHex (9, 0);
   Status = LoadDxeCoreFromFv (NULL, 0);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "Failed to Load DXE Core! Status = %r\n", Status));
