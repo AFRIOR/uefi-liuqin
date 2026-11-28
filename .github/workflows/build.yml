@@ -3,13 +3,12 @@ name: build-firmware
 # liuqinPkg 固件构建（Mu-Silicium / EDK2）。
 # 放到 uefi-liuqin 仓库的 .github/workflows/build.yml。
 #
-# 为什么是 Linux：EDK2 的外部依赖 Mu-Basetools 是 host-specific，只提供 Linux 版本
-# （在 macOS arm64 与 macOS x86_64 上 stuart_update 都会报
-#  "Mu-Basetools ... does not appear to have support for Host(os='MacOs', ...)"）。
-# 上游 Project-Silicium 的 CI 本身也跑在 Ubuntu 上。
-#
-# 为什么 clang 要 18：本机 WSL 的 clang 10/12 过不了 EDK2 现版 MdePkg 的
-# __builtin_va_start 检查；Ubuntu 24.04 自带 clang-18，正好够用。
+# 环境完全照上游 .github/workflows/active_devices.yml 的做法：
+#   * runner 用 ubuntu-24.04（Mu-Basetools 外部依赖只有 Linux 版本）
+#   * 依赖用仓库自带的 setup_env.sh -p apt（它会装 gcc-aarch64-linux-gnu、lld、mono-devel 等）
+#   * 构建时导出 CLANGPDB_AARCH64_PREFIX=aarch64-linux-gnu-（setup_env.sh 末尾也是这么做的）
+# 自己手搓 clang/lld 路径会让 EDK2 走 CLANGPDB 但缺 GNU 前缀工具，Sec 链接会报
+# "undefined symbol: BaseDebugLibSerialPortConstructor"。
 #
 # 需要的仓库（同一 owner）：
 #   uefi-liuqin      本仓库（uefi-sheng 的 fork + Platforms/Xiaomi/liuqinPkg）
@@ -67,54 +66,32 @@ jobs:
           repository: ${{ github.repository_owner }}/liuqin-binaries
           path: uefi-liuqin/Binaries/liuqin
 
-      - name: tools
-        run: |
-          sudo apt-get update -qq
-          # mono：mu_nasm 走 NuGet，非 Windows 平台必须有 mono
-          sudo apt-get install -y -qq build-essential uuid-dev iasl nasm \
-            device-tree-compiler clang-18 lld-18 llvm-18 python3-venv mono-complete
-          # CLANGPDB 需要 lld-link 与 llvm-*，它们都在 /usr/lib/llvm-18/bin
-          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
-          export PATH="/usr/lib/llvm-18/bin:$PATH"
-          ok=1
-          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc llvm-lib dtc mono; do
-            if ! command -v "$t" >/dev/null; then echo "missing tool: $t"; ok=0; fi
-          done
-          [ "$ok" = 1 ]
-          clang --version | head -1
-          lld-link --version | head -1
-          mono --version | head -1
-          python3 -V
-
-      - name: python deps
+      # 上游自带的依赖脚本：装 mono-devel / lld / nasm / gcc-aarch64-linux-gnu / clang / llvm 等
+      - name: environment
         working-directory: uefi-liuqin
-        run: |
-          python3 -m venv .venv
-          .venv/bin/python -m pip install --quiet --upgrade pip
-          .venv/bin/python -m pip install --quiet -r pip-requirements.txt
-          .venv/bin/python -c "import edk2toolext; print('pytools ok')"
+        run: bash ./setup_env.sh -p apt
 
       - name: build
         working-directory: uefi-liuqin
         env:
           UNIXNU_ROOT: ${{ github.workspace }}/UniXNU
+          CLANGPDB_AARCH64_PREFIX: aarch64-linux-gnu-
         run: |
-          export PATH="/usr/lib/llvm-18/bin:$PATH"
-          export CLANG_BIN="/usr/lib/llvm-18/bin/"
           # -u 先跑 stuart_update 拉 Mu-Basetools / nasm / iasl 等外部依赖
-          .venv/bin/python build_uefi.py -d "${{ inputs.device || 'liuqin' }}" -r "${{ inputs.release || 'RELEASE' }}" -u
-          ls -l Build/liuqinPkg/*/FV/*.fd
+          python3 build_uefi.py -d "${{ inputs.device || 'liuqin' }}" \
+                                -r "${{ inputs.release || 'RELEASE' }}" -u
+          ls -l Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/*.fd
 
       - name: firmware volume
         uses: actions/upload-artifact@v4
         with:
-          name: liuqin-${{ inputs.release || 'RELEASE' }}-fd
+          name: ${{ inputs.device || 'liuqin' }}-${{ inputs.release || 'RELEASE' }}-fd
           retention-days: 7
           if-no-files-found: error
           path: |
             uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/SILICIUM_UEFI.fd
             uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/*.fv
-            uefi-liuqin/Build/BUILDLOG_liuqinPkg.txt
+            uefi-liuqin/Build/BUILDLOG_${{ inputs.device || 'liuqin' }}Pkg.txt
 
       # FD 必须装进 0xA7100000 + 0x300000 的窗口
       - name: size check
