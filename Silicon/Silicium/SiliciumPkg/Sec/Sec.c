@@ -215,10 +215,13 @@ SecMain (VOID)
   Status = SerialPortInitialize ();
   SecBand (2, BAND_BLUE);
   if (EFI_ERROR (Status)) {
-    /* liuqin: this silent return is a prime suspect -- make it visible and freeze. */
+    //
+    // liuqin: a debug console that cannot initialise must not take the firmware down.
+    // The original code returned here, so the whole boot died silently whenever the
+    // frame-buffer debug port was unavailable. Flag it and carry on.
+    //
     SecBand (30, BAND_RED);
-    SecHold (600);
-    return;
+    SecHold (1);
   }
 
   // Print Firmware Version
