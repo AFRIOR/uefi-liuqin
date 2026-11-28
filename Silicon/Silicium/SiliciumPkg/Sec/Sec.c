@@ -411,6 +411,13 @@ SecMain (VOID)
   SecBand (11, BAND_MAGENTA);
   SecLogHex (9, 0);
   Status = LoadDxeCoreFromFv (NULL, 0);
+  //
+  // liuqin: a successful DXE core hand-off never returns. Reaching this point means the
+  // load failed (or the core came back), so flag it and freeze with the status on screen.
+  //
+  SecBand (12, BAND_RED);
+  SecLogHex (12, (UINT64)Status);
+  SecHold (600);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "Failed to Load DXE Core! Status = %r\n", Status));
   }
