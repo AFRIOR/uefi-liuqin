@@ -76,6 +76,12 @@ jobs:
           # 只需要 package/UniXNUPkg 与 drivers/DarwinBoot，不要子模块
           submodules: false
 
+      # DarwinBootPkg 在 UniXNU 的子模块里，单独取这一个
+      - name: DarwinBootPkg
+        run: |
+          git -C UniXNU submodule update --init --depth 1 drivers/DarwinBoot
+          ls UniXNU/drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.inf >/dev/null && echo "DarwinBootPkg OK"
+
       - name: checkout liuqin binaries
         uses: actions/checkout@v4
         with:
