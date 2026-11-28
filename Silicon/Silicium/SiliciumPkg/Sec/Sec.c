@@ -129,18 +129,55 @@ InitializeMemory (VOID)
   return EFI_SUCCESS;
 }
 
+//
+// liuqin bring-up: paint a colour band straight into the scan-out buffer so a
+// photograph of the panel tells us how far SEC got. Row 1200 + 70*Index, 50 rows
+// tall, full 1800 px width. No library calls: this must work before anything else.
+//
+STATIC
+VOID
+SecBand (
+  IN UINTN   Index,
+  IN UINT32  Color
+  )
+{
+  volatile UINT32  *Fb;
+  UINTN            X;
+  UINTN            Y;
+
+  Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
+  for (Y = 1200 + (70 * Index); Y < 1200 + (70 * Index) + 50; Y++) {
+    for (X = 0; X < 1800; X++) {
+      Fb[(Y * 1800) + X] = Color;
+    }
+  }
+}
+
+#define BAND_GREEN   0xFF00FF00
+#define BAND_YELLOW  0xFF00FFFF
+#define BAND_BLUE    0xFF0000FF
+#define BAND_MAGENTA 0xFFFF00FF
+#define BAND_ORANGE  0xFFFFA500
+#define BAND_WHITE   0xFFFFFFFF
+#define BAND_RED     0xFFFF0000
+#define BAND_CYAN    0xFFFFFF00
+
 STATIC
 VOID
 SecMain (VOID)
 {
   EFI_STATUS Status;
 
+  SecBand (0, BAND_GREEN);
+
   // Do Platform Specific Initialization
   PlatformInitialize ();
+  SecBand (1, BAND_YELLOW);
 
 #ifndef MDEPKG_NDEBUG
   // Initialize Serial Port
   Status = SerialPortInitialize ();
+  SecBand (2, BAND_BLUE);
   if (EFI_ERROR (Status)) {
     return;
   }
@@ -155,6 +192,7 @@ SecMain (VOID)
 
   // Initialize Memory
   Status = InitializeMemory ();
+  SecBand (3, BAND_MAGENTA);
   if (EFI_ERROR (Status)) {
     return;
   }
@@ -169,6 +207,7 @@ SecMain (VOID)
 
   // Initialize Platform HOBs
   Status = PlatformPeim ();
+  SecBand (4, BAND_ORANGE);
   DEBUG ((EFI_D_WARN, "SEC: platform HOBs done (%r)\n", Status));
   if (EFI_ERROR (Status)) {
     return;
@@ -183,23 +222,30 @@ SecMain (VOID)
   }
 
   CheckHobList ();
+  SecBand (5, BAND_WHITE);
 
   // Run Library Cconstructors
   DEBUG ((EFI_D_WARN, "SEC: constructor debug\n"));
 #ifndef SILICIUM_SEC_NO_FB_DEBUG
   BaseDebugLibSerialPortConstructor ();
 #endif
+  SecBand (6, BAND_RED);
+
   DEBUG ((EFI_D_WARN, "SEC: constructor guided-section\n"));
   ExtractGuidedSectionLibConstructor ();
+  SecBand (7, BAND_CYAN);
   DEBUG ((EFI_D_WARN, "SEC: constructor mmu\n"));
   ArmMmuBaseLibConstructor ();
+  SecBand (8, BAND_GREEN);
   DEBUG ((EFI_D_WARN, "SEC: constructor lzma\n"));
   LzmaDecompressLibConstructor ();
+  SecBand (9, BAND_YELLOW);
   DEBUG ((EFI_D_WARN, "SEC: constructors done\n"));
   CheckHobList ();
 
   // Decompress all FVs
   Status = DecompressFirstFv ();
+  SecBand (10, BAND_BLUE);
   DEBUG ((EFI_D_WARN, "SEC: FV decompressed (%r)\n", Status));
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "Failed to Decompress FV! Status = %r\n", Status));
@@ -208,6 +254,7 @@ SecMain (VOID)
 
   // Load DXE Core
   DEBUG ((EFI_D_WARN, "SEC: loading DXE core\n"));
+  SecBand (11, BAND_MAGENTA);
   Status = LoadDxeCoreFromFv (NULL, 0);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "Failed to Load DXE Core! Status = %r\n", Status));
