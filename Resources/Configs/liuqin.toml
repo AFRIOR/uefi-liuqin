@@ -1,0 +1,36 @@
+#
+# liuqin (Xiaomi Pad 6 Pro, SM8475) — Mu-Silicium device build config
+#
+# Values verified against this unit's own firmware:
+#   * uefi_fd window: uefiplat.cfg lists "UEFI FD 0xA7000000 + 0x00400000" and
+#     "UEFI FD Reserved 0xA7400000 + 0x00200000"; the FD itself is placed at
+#     0xA7100000 + 0x300000 (same window sheng uses).
+#   * boot_image: the stock boot.img on this unit is header v4, while the board
+#     selects v0. Whether ABL accepts v0 is the one item that needs a device test.
+#
+[boot_shim]
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+[uefi_fd]
+base = 0xA7100000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+#
+[boot_image]
+header_version = 0
+base = 0x00000000
+kernel_offset = 0x00008000
+tags_offset = 0x01e00000
+pagesize = 4096

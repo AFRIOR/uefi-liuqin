@@ -1,0 +1,114 @@
+name: build-firmware
+
+# liuqinPkg 固件构建（Mu-Silicium / EDK2）。
+# 放到 uefi-liuqin 仓库的 .github/workflows/build.yml。
+#
+# 为什么在 CI 上构建：本地 WSL 的 clang 10/12 过不了 EDK2 现版 MdePkg 的
+# __builtin_va_start 检查；macOS runner 的工具链是上游 CI 验证过的。
+#
+# 需要的仓库（同属一个 owner）：
+#   uefi-liuqin      本仓库（uefi-sheng 的 fork + Platforms/Xiaomi/liuqinPkg）
+#   liuqin-binaries  从设备 uefi_b 导入的 93 PE32 + 60 RAW（import-liuqin-uefi.py 的产物）
+#   UniXNU           上游主仓（提供 DarwinBootPkg 与 UniXNUPkg）
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Build type"
+        type: choice
+        options: ["RELEASE", "DEBUG"]
+        default: "RELEASE"
+  push:
+    branches: [main]
+    paths:
+      - "Platforms/Xiaomi/liuqinPkg/**"
+      - "Resources/Configs/liuqin.toml"
+      - "Silicon/Qualcomm/WaipioPkg/**"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: checkout uefi-liuqin
+        uses: actions/checkout@v4
+        with:
+          path: uefi-liuqin
+          submodules: recursive
+
+      # DarwinBootPkg 与 UniXNUPkg 由 UniXNU 主仓提供；liuqinPkg 的 DeviceBuild.py
+      # 会通过 UNIXNU_ROOT 找到 UniXNU/package 和 UniXNU/drivers/DarwinBoot。
+      - name: checkout UniXNU
+        uses: actions/checkout@v4
+        with:
+          repository: UniXNU/UniXNU
+          path: UniXNU
+          submodules: recursive
+
+      # 厂商模块来自本机固件导入，放在独立仓库，覆盖到 Binaries/liuqin
+      - name: checkout liuqin binaries
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/liuqin-binaries
+          path: uefi-liuqin/Binaries/liuqin
+
+      - name: tools
+        run: |
+          brew install llvm lld python@3.11 dtc
+          # CLANGPDB 需要 lld-link 与 llvm-* 工具；Homebrew 的 llvm 是 keg-only
+          echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
+          ok=1
+          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc python3.11 dtc; do
+            command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
+          done
+          [ "$ok" = 1 ]
+          python3.11 -V
+
+      - name: python deps
+        working-directory: uefi-liuqin
+        run: |
+          python3.11 -m pip install --quiet --upgrade pip
+          python3.11 -m pip install --quiet -r pip-requirements.txt
+
+      - name: build
+        working-directory: uefi-liuqin
+        env:
+          UNIXNU_ROOT: ${{ github.workspace }}/UniXNU
+          CLANG_BIN: /opt/homebrew/opt/llvm/bin/
+        run: |
+          # -u 先跑 stuart_update 拉 BaseTools/nasm/iasl 等外部依赖（CI 网络可达）
+          python3.11 build_uefi.py -d liuqin -r "${{ inputs.release || 'RELEASE' }}" -u
+          ls -l Build/liuqinPkg/*/FV/*.fd
+
+      - name: firmware volume
+        uses: actions/upload-artifact@v4
+        with:
+          name: liuqin-${{ inputs.release || 'RELEASE' }}-fd
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            uefi-liuqin/Build/liuqinPkg/*/FV/SILICIUM_UEFI.fd
+            uefi-liuqin/Build/liuqinPkg/*/FV/*.fv
+            uefi-liuqin/Build/BUILDLOG_liuqinPkg.txt
+
+      # 构建出的 FD 体积必须装进 0xA7100000 + 0x300000 的窗口
+      - name: size check
+        run: |
+          fd=$(ls uefi-liuqin/Build/liuqinPkg/*/FV/SILICIUM_UEFI.fd)
+          size=$(stat -f%z "$fd")
+          limit=$((0x300000))
+          echo "FD: $size bytes, window: $limit bytes"
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error::FD $size bytes exceeds the 0x300000 window"
+            exit 1
+          fi
