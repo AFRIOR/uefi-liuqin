@@ -140,3 +140,8 @@
 [BuildOptions]
   *_CLANGPDB_AARCH64_CC_FLAGS = -Wno-format -Wno-incompatible-pointer-types
 
+#
+# DSC DEFINE only creates a build variable; the C preprocessor needs -D.
+#
+[BuildOptions]
+  *_*_AARCH64_CC_FLAGS = -D SILICIUM_SEC_NO_FB_DEBUG
