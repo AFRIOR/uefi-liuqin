@@ -297,7 +297,6 @@ SecMain (VOID)
   // Load DXE Core
   DEBUG ((EFI_D_WARN, "SEC: loading DXE core\n"));
   SecBand (11, BAND_MAGENTA);
-  SecHold (600);   /* freeze: SEC reached the DXE core hand-off */
   Status = LoadDxeCoreFromFv (NULL, 0);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "Failed to Load DXE Core! Status = %r\n", Status));
