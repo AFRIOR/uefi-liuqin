@@ -64,15 +64,19 @@ jobs:
       - name: tools
         run: |
           brew install llvm lld python@3.11 dtc
-          # CLANGPDB 需要 lld-link 与 llvm-* 工具；Homebrew 的 llvm 是 keg-only
+          # Homebrew 的 llvm/lld 是 keg-only：既要写进 GITHUB_PATH 给后续步骤，
+          # 也要在本步骤内 export，否则下面的工具检查看不到它们。
+          export PATH="/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$PATH"
           echo "/opt/homebrew/opt/llvm/bin" >> "$GITHUB_PATH"
           echo "/opt/homebrew/opt/lld/bin" >> "$GITHUB_PATH"
           ok=1
-          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc python3.11 dtc; do
+          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc llvm-lib python3.11 dtc; do
             command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
           done
           [ "$ok" = 1 ]
           python3.11 -V
+          clang --version | head -1
+          lld-link --version | head -1
 
       - name: python deps
         working-directory: uefi-liuqin
