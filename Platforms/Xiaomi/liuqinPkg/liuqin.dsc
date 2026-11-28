@@ -139,14 +139,3 @@
 [BuildOptions]
   *_CLANGPDB_AARCH64_CC_FLAGS = -Wno-format -Wno-incompatible-pointer-types
 
-#
-# SEC phase debug libraries.
-# The DEBUG build maps SerialPortLib to FrameBufferSerialPortLib, which reads a handoff
-# structure at the end of the framebuffer; that structure is not present on this board, so
-# the first debug print faults and the firmware resets. It also makes the RELEASE Sec link
-# fail (DebugLib resolved to BaseDebugLibSerialPort while the Null instance is linked).
-# Pin both to the Null instances for SEC.
-#
-[LibraryClasses.common.SEC]
-  SerialPortLib|MdePkg/Library/BaseSerialPortLibNull/BaseSerialPortLibNull.inf
-  DebugLib|MdePkg/Library/BaseDebugLibNull/BaseDebugLibNull.inf
