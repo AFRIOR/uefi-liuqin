@@ -39,7 +39,9 @@ class CommonPlatform ():
         "Silicon/Silicium",
         "Silicium-ACPI",
         "Silicium-ACPI/Platforms/Xiaomi",
-        "Silicium-ACPI/Silicon/Qualcomm"
+        "Silicium-ACPI/Silicon/Qualcomm",
+        os.path.join(os.environ.get("UNIXNU_ROOT", os.path.join(WorkspaceRoot, "..", "UniXNU")),
+                     "drivers", "DarwinBoot")
     )
 
 # ####################################################################################### #
