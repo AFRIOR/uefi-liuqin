@@ -144,10 +144,18 @@ SecBand (
   volatile UINT32  *Fb;
   UINTN            X;
   UINTN            Y;
+  UINTN            Y0;
+  UINTN            X0;
+  UINTN            X1;
 
   Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
-  for (Y = 1200 + (70 * Index); Y < 1200 + (70 * Index) + 50; Y++) {
-    for (X = 0; X < 1800; X++) {
+  // Index 0..19 画在左半屏（粗粒度里程碑），20..39 画在右半屏（SecEntry 内部步骤）。
+  Y0 = 1200 + (70 * (Index % 20));
+  X0 = (Index >= 20) ? 900 : 0;
+  X1 = (Index >= 20) ? 1800 : 900;
+
+  for (Y = Y0; Y < Y0 + 50; Y++) {
+    for (X = X0; X < X1; X++) {
       Fb[(Y * 1800) + X] = Color;
     }
   }
@@ -268,26 +276,33 @@ SecEntry (VOID)
   // The previous stage ran with its caches on. Clean and invalidate them before anything else: the UEFI writes its HOB tables and heap with
   // the MMU and caches off, and lines the previous stage left would hide those writes (or be written back over them) once the caches are on.
   SecCleanInvalidateDataCacheAll ();
+  SecBand (21, BAND_YELLOW);
 
   // Disable Data Cache
   ArmDisableDataCache ();
+  SecBand (22, BAND_BLUE);
 
   // Invalidate Instruction Cache
   ArmInvalidateInstructionCache ();
+  SecBand (23, BAND_MAGENTA);
 
   // Enable Instruction Cache
   ArmEnableInstructionCache ();
+  SecBand (24, BAND_ORANGE);
 
   // Write back and invalidate Stack & UEFI FD D-Cache. A plain invalidate would discard what the entry code just stored there
   // (live stack frames, gSecEntryArg0) if the previous stage left the data cache on.
   WriteBackInvalidateDataCacheRange ((VOID *)FixedPcdGet64 (PcdCPUCoresStackBase), FixedPcdGet32 (PcdCPUCorePrimaryStackSize));
+  SecBand (25, BAND_WHITE);
   WriteBackInvalidateDataCacheRange ((VOID *)FixedPcdGet64 (PcdFdBaseAddress),     FixedPcdGet32 (PcdFdSize));
+  SecBand (26, BAND_RED);
 
   // Verify Exception Vector Table
   ASSERT (((UINTN)SecVectorTable & ARM_VECTOR_TABLE_ALIGNMENT) == 0);
 
   // Enable new Exception Vector Table
   ArmWriteVBar ((UINTN)SecVectorTable);
+  SecBand (27, BAND_GREEN);
 
   // Enter Main SEC Function
   SecMain ();
