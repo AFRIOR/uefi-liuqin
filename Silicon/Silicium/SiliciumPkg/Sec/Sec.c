@@ -291,6 +291,9 @@ SecMain (VOID)
   DEBUG ((EFI_D_WARN, "SEC: FV decompressed (%r)\n", Status));
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "Failed to Decompress FV! Status = %r\n", Status));
+    /* liuqin: freeze so the panel shows FV decompression is the failure. */
+    SecBand (32, BAND_RED);
+    SecHold (600);
     return;
   }
 
