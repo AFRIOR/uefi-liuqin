@@ -1,23 +1,11 @@
-// Board raw files must come from liuqin firmware, not another board.
-
-  FILE FREEFORM = 8af09f13-44c5-96ec-1437-dd899cb5ee5d {
-    SECTION UI = "guid-8af09f13"
-    SECTION RAW = Binaries/liuqin/RawFiles/guid-8af09f13
-  }
+// Board raw files must come from this unit's own uefi_b firmware.
+// Anonymous entries (UI name auto-generated as guid-XXXXXXXX) are skipped: they are
+// vendor FV images without a name, and one of them collides with another file GUID
+// inside FvMain (GenFv: "the 1th file and 22th file have the same file GUID").
 
   FILE FREEFORM = dde58710-41cd-4306-dbfb-3fa90bb1d2dd {
     SECTION UI = "uefiplat.cfg"
     SECTION RAW = Binaries/liuqin/RawFiles/uefiplat.cfg
-  }
-
-  FILE FREEFORM = 9e21fd93-9c72-4c15-8c4b-e77f1db2d792 {
-    SECTION UI = "guid-9e21fd93"
-    SECTION RAW = Binaries/liuqin/RawFiles/guid-9e21fd93
-  }
-
-  FILE FREEFORM = fc510ee7-ffdc-11d4-bd41-0080c73c8881 {
-    SECTION UI = "guid-fc510ee7"
-    SECTION RAW = Binaries/liuqin/RawFiles/guid-fc510ee7
   }
 
   FILE FREEFORM = a91d838e-a5fa-4138-825d-455e2303079e {
@@ -28,11 +16,6 @@
   FILE FREEFORM = a1e235de-e825-4591-9623-c43175811826 {
     SECTION UI = "SecParti.cfg"
     SECTION RAW = Binaries/liuqin/RawFiles/SecParti.cfg
-  }
-
-  FILE FREEFORM = d14c51ed-4f4d-2f2d-eae4-77914692d046 {
-    SECTION UI = "guid-d14c51ed"
-    SECTION RAW = Binaries/liuqin/RawFiles/guid-d14c51ed
   }
 
   FILE FREEFORM = a91d838e-a5fa-4138-825d-455e23030794 {
