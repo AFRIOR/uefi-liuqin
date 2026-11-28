@@ -29,7 +29,7 @@ append_dtb         = true
 # Android Boot Image Configs
 #
 [boot_image]
-header_version = 0
+header_version = 4
 base = 0x00000000
 kernel_offset = 0x00008000
 tags_offset = 0x01e00000
