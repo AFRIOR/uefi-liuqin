@@ -39,8 +39,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-firmware-${{ github.ref }}
-  cancel-in-progress: true
+  # 按 device 分组：liuqin 与 sheng 对照构建不能互相取消
+  group: build-firmware-${{ github.event.inputs.device || 'push' }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -67,9 +68,12 @@ jobs:
           path: uefi-liuqin/Binaries/liuqin
 
       # 上游自带的依赖脚本：装 mono-devel / lld / nasm / gcc-aarch64-linux-gnu / clang / llvm 等
+      # 先 apt-get update：runner 的包索引可能过期，直接 install 会 404
       - name: environment
         working-directory: uefi-liuqin
-        run: bash ./setup_env.sh -p apt
+        run: |
+          sudo apt-get update -qq
+          bash ./setup_env.sh -p apt
 
       - name: build
         working-directory: uefi-liuqin
