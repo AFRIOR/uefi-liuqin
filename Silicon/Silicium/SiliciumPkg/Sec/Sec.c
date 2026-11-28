@@ -204,6 +204,7 @@ SecMain (VOID)
   EFI_STATUS Status;
 
   SecBand (0, BAND_GREEN);
+  SecHold (2);
 
   // Do Platform Specific Initialization
   PlatformInitialize ();
@@ -214,6 +215,9 @@ SecMain (VOID)
   Status = SerialPortInitialize ();
   SecBand (2, BAND_BLUE);
   if (EFI_ERROR (Status)) {
+    /* liuqin: this silent return is a prime suspect -- make it visible and freeze. */
+    SecBand (30, BAND_RED);
+    SecHold (600);
     return;
   }
 
@@ -300,36 +304,36 @@ VOID
 SecEntry (VOID)
 {
   SecBand (20, BAND_CYAN);   /* liuqin: first C code in the FD */
-  SecHold (3);
+  SecHold (1);
   // The previous stage ran with its caches on. Clean and invalidate them before anything else: the UEFI writes its HOB tables and heap with
   // the MMU and caches off, and lines the previous stage left would hide those writes (or be written back over them) once the caches are on.
   SecCleanInvalidateDataCacheAll ();
   SecBand (21, BAND_YELLOW);
-  SecHold (5);
+  SecHold (1);
 
   // Disable Data Cache
   ArmDisableDataCache ();
   SecBand (22, BAND_BLUE);
-  SecHold (5);
+  SecHold (1);
 
   // Invalidate Instruction Cache
   ArmInvalidateInstructionCache ();
   SecBand (23, BAND_MAGENTA);
-  SecHold (5);
+  SecHold (1);
 
   // Enable Instruction Cache
   ArmEnableInstructionCache ();
   SecBand (24, BAND_ORANGE);
-  SecHold (5);
+  SecHold (1);
 
   // Write back and invalidate Stack & UEFI FD D-Cache. A plain invalidate would discard what the entry code just stored there
   // (live stack frames, gSecEntryArg0) if the previous stage left the data cache on.
   WriteBackInvalidateDataCacheRange ((VOID *)FixedPcdGet64 (PcdCPUCoresStackBase), FixedPcdGet32 (PcdCPUCorePrimaryStackSize));
   SecBand (25, BAND_WHITE);
-  SecHold (5);
+  SecHold (1);
   WriteBackInvalidateDataCacheRange ((VOID *)FixedPcdGet64 (PcdFdBaseAddress),     FixedPcdGet32 (PcdFdSize));
   SecBand (26, BAND_RED);
-  SecHold (5);
+  SecHold (1);
 
   // Verify Exception Vector Table
   ASSERT (((UINTN)SecVectorTable & ARM_VECTOR_TABLE_ALIGNMENT) == 0);
@@ -337,7 +341,7 @@ SecEntry (VOID)
   // Enable new Exception Vector Table
   ArmWriteVBar ((UINTN)SecVectorTable);
   SecBand (27, BAND_GREEN);
-  SecHold (5);
+  SecHold (1);
 
   // Enter Main SEC Function
   SecMain ();
