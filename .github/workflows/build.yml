@@ -96,6 +96,10 @@ jobs:
             uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/SILICIUM_UEFI.fd
             uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/*.fv
             uefi-liuqin/Build/BUILDLOG_${{ inputs.device || 'liuqin' }}Pkg.txt
+            # build_uefi.py 打好的可启动镜像（BootShim + FD + 设备 DTB）
+            uefi-liuqin/Mu-${{ inputs.device || 'liuqin' }}*.img
+            uefi-liuqin/Mu-${{ inputs.device || 'liuqin' }}*.bin
+            uefi-liuqin/BootShim.bin
 
       # FD 必须装进 0xA7100000 + 0x300000 的窗口
       - name: size check
