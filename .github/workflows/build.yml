@@ -66,18 +66,20 @@ jobs:
       - name: tools
         run: |
           sudo apt-get update -qq
+          # mono：mu_nasm 走 NuGet，非 Windows 平台必须有 mono
           sudo apt-get install -y -qq build-essential uuid-dev iasl nasm \
-            device-tree-compiler clang-18 lld-18 llvm-18 python3-venv
+            device-tree-compiler clang-18 lld-18 llvm-18 python3-venv mono-complete
           # CLANGPDB 需要 lld-link 与 llvm-*，它们都在 /usr/lib/llvm-18/bin
           echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
           export PATH="/usr/lib/llvm-18/bin:$PATH"
           ok=1
-          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc llvm-lib dtc; do
+          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc llvm-lib dtc mono; do
             if ! command -v "$t" >/dev/null; then echo "missing tool: $t"; ok=0; fi
           done
           [ "$ok" = 1 ]
           clang --version | head -1
           lld-link --version | head -1
+          mono --version | head -1
           python3 -V
 
       - name: python deps
