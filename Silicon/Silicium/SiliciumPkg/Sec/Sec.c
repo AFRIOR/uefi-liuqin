@@ -134,6 +134,33 @@ InitializeMemory (VOID)
 // photograph of the panel tells us how far SEC got. Row 1200 + 70*Index, 50 rows
 // tall, full 1800 px width. No library calls: this must work before anything else.
 //
+//
+// liuqin bring-up: busy-wait on the generic timer so a photograph of the panel can be
+// taken between two markers. No library calls, no interrupts.
+//
+STATIC
+VOID
+SecHold (
+  IN UINTN  Seconds
+  )
+{
+  UINT64  Freq;
+  UINT64  Start;
+  UINT64  Now;
+  UINT64  Ticks;
+
+  __asm__ volatile ("mrs %0, cntfrq_el0" : "=r" (Freq));
+  if (Freq == 0) {
+    Freq = 19200000;
+  }
+
+  Ticks = Freq * Seconds;
+  __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Start));
+  do {
+    __asm__ volatile ("isb; mrs %0, cntpct_el0" : "=r" (Now));
+  } while ((Now - Start) < Ticks);
+}
+
 STATIC
 VOID
 SecBand (
@@ -273,29 +300,36 @@ VOID
 SecEntry (VOID)
 {
   SecBand (20, BAND_CYAN);   /* liuqin: first C code in the FD */
+  SecHold (3);
   // The previous stage ran with its caches on. Clean and invalidate them before anything else: the UEFI writes its HOB tables and heap with
   // the MMU and caches off, and lines the previous stage left would hide those writes (or be written back over them) once the caches are on.
   SecCleanInvalidateDataCacheAll ();
   SecBand (21, BAND_YELLOW);
+  SecHold (5);
 
   // Disable Data Cache
   ArmDisableDataCache ();
   SecBand (22, BAND_BLUE);
+  SecHold (5);
 
   // Invalidate Instruction Cache
   ArmInvalidateInstructionCache ();
   SecBand (23, BAND_MAGENTA);
+  SecHold (5);
 
   // Enable Instruction Cache
   ArmEnableInstructionCache ();
   SecBand (24, BAND_ORANGE);
+  SecHold (5);
 
   // Write back and invalidate Stack & UEFI FD D-Cache. A plain invalidate would discard what the entry code just stored there
   // (live stack frames, gSecEntryArg0) if the previous stage left the data cache on.
   WriteBackInvalidateDataCacheRange ((VOID *)FixedPcdGet64 (PcdCPUCoresStackBase), FixedPcdGet32 (PcdCPUCorePrimaryStackSize));
   SecBand (25, BAND_WHITE);
+  SecHold (5);
   WriteBackInvalidateDataCacheRange ((VOID *)FixedPcdGet64 (PcdFdBaseAddress),     FixedPcdGet32 (PcdFdSize));
   SecBand (26, BAND_RED);
+  SecHold (5);
 
   // Verify Exception Vector Table
   ASSERT (((UINTN)SecVectorTable & ARM_VECTOR_TABLE_ALIGNMENT) == 0);
@@ -303,6 +337,7 @@ SecEntry (VOID)
   // Enable new Exception Vector Table
   ArmWriteVBar ((UINTN)SecVectorTable);
   SecBand (27, BAND_GREEN);
+  SecHold (5);
 
   // Enter Main SEC Function
   SecMain ();
