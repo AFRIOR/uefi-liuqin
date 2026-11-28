@@ -3,10 +3,13 @@ name: build-firmware
 # liuqinPkg 固件构建（Mu-Silicium / EDK2）。
 # 放到 uefi-liuqin 仓库的 .github/workflows/build.yml。
 #
-# 为什么用 Intel runner：EDK2 的外部依赖 Mu-Basetools 是 host-specific，
-# 只有 MacOs/x86_64 与 Linux 版本，arm64 macOS 上 stuart_update 会直接报
-# "Mu-Basetools ... does not appear to have support for Host(os='MacOs', arch='ARM', bit='64')"。
-# mu_nasm 走 NuGet，还需要 Mono。
+# 为什么是 Linux：EDK2 的外部依赖 Mu-Basetools 是 host-specific，只提供 Linux 版本
+# （在 macOS arm64 与 macOS x86_64 上 stuart_update 都会报
+#  "Mu-Basetools ... does not appear to have support for Host(os='MacOs', ...)"）。
+# 上游 Project-Silicium 的 CI 本身也跑在 Ubuntu 上。
+#
+# 为什么 clang 要 18：本机 WSL 的 clang 10/12 过不了 EDK2 现版 MdePkg 的
+# __builtin_va_start 检查；Ubuntu 24.04 自带 clang-18，正好够用。
 #
 # 需要的仓库（同一 owner）：
 #   uefi-liuqin      本仓库（uefi-sheng 的 fork + Platforms/Xiaomi/liuqinPkg）
@@ -38,8 +41,7 @@ concurrency:
 
 jobs:
   build:
-    # Intel macOS：Mu-Basetools 只有 x86_64 版本
-    runs-on: macos-15-intel
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: checkout uefi-liuqin
@@ -62,43 +64,39 @@ jobs:
           path: uefi-liuqin/Binaries/liuqin
 
       - name: tools
-        env:
-          # Homebrew 的 PATH shadow 提示会让 brew 返回非零，加上 -e 会直接终止步骤
-          HOMEBREW_NO_PATH_SHADOW_CHECK: 1
-          HOMEBREW_NO_ENV_HINTS: 1
         run: |
-          # mono 供 mu_nasm 的 NuGet 解包；nasm/iasl 兜底
-          brew install llvm lld python@3.11 dtc nasm mono || echo "::warning::brew exited $?"
-          LLVM_BIN="$(brew --prefix llvm)/bin"
-          LLD_BIN="$(brew --prefix lld)/bin"
-          # Homebrew 的 llvm/lld 是 keg-only：本步骤内要 export，后续步骤用 GITHUB_PATH
-          export PATH="$LLVM_BIN:$LLD_BIN:$PATH"
-          echo "$LLVM_BIN" >> "$GITHUB_PATH"
-          echo "$LLD_BIN" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential uuid-dev iasl nasm \
+            device-tree-compiler clang-18 lld-18 llvm-18 python3-venv
+          # CLANGPDB 需要 lld-link 与 llvm-*，它们都在 /usr/lib/llvm-18/bin
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
           ok=1
-          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc llvm-lib python3.11 dtc mono; do
+          for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc llvm-lib dtc; do
             if ! command -v "$t" >/dev/null; then echo "missing tool: $t"; ok=0; fi
           done
           [ "$ok" = 1 ]
-          python3.11 -V
           clang --version | head -1
           lld-link --version | head -1
+          python3 -V
 
       - name: python deps
         working-directory: uefi-liuqin
         run: |
-          python3.11 -m pip install --quiet --upgrade pip
-          python3.11 -m pip install --quiet -r pip-requirements.txt
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --quiet --upgrade pip
+          .venv/bin/python -m pip install --quiet -r pip-requirements.txt
+          .venv/bin/python -c "import edk2toolext; print('pytools ok')"
 
       - name: build
         working-directory: uefi-liuqin
         env:
           UNIXNU_ROOT: ${{ github.workspace }}/UniXNU
         run: |
-          LLVM_BIN="$(brew --prefix llvm)/bin"
-          export CLANG_BIN="$LLVM_BIN/"
+          export PATH="/usr/lib/llvm-18/bin:$PATH"
+          export CLANG_BIN="/usr/lib/llvm-18/bin/"
           # -u 先跑 stuart_update 拉 Mu-Basetools / nasm / iasl 等外部依赖
-          python3.11 build_uefi.py -d liuqin -r "${{ inputs.release || 'RELEASE' }}" -u
+          .venv/bin/python build_uefi.py -d liuqin -r "${{ inputs.release || 'RELEASE' }}" -u
           ls -l Build/liuqinPkg/*/FV/*.fd
 
       - name: firmware volume
@@ -116,7 +114,7 @@ jobs:
       - name: size check
         run: |
           fd=$(ls uefi-liuqin/Build/liuqinPkg/*/FV/SILICIUM_UEFI.fd)
-          size=$(stat -f%z "$fd")
+          size=$(stat -c%s "$fd")
           limit=$((0x300000))
           echo "FD: $size bytes, window: $limit bytes"
           if [ "$size" -gt "$limit" ]; then
