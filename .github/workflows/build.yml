@@ -88,6 +88,35 @@ jobs:
           repository: ${{ github.repository_owner }}/liuqin-binaries
           path: uefi-liuqin/Binaries/liuqin
 
+      # 依赖缓存：apt 包 + pip wheels + EDK2 外部依赖（Mu-Basetools/nasm/iasl）
+      # 命中缓存时 setup_env.sh 的 apt install 会变成空操作，整体从 ~3.5 分钟降到 ~1.5 分钟
+      - name: cache apt packages
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: >-
+            build-essential uuid-dev iasl nasm device-tree-compiler
+            clang-18 lld-18 llvm-18 python3-venv python3-pip
+            mono-complete gettext locales gnupg ca-certificates
+          version: 1.0
+
+      - name: cache pip
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            uefi-liuqin/.venv
+          key: pip-${{ runner.os }}-${{ hashFiles('uefi-liuqin/pip-requirements.txt') }}
+          restore-keys: pip-${{ runner.os }}-
+
+      - name: cache edk2 ext deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/edk2-pytool-extensions
+            ~/.cache/pip-ext-deps
+          key: extdep-${{ runner.os }}-${{ hashFiles('uefi-liuqin/**/*_ext_dep.yaml') }}
+          restore-keys: extdep-${{ runner.os }}-
+
       # 上游自带的依赖脚本：装 mono-devel / lld / nasm / gcc-aarch64-linux-gnu / clang / llvm 等
       # 先 apt-get update：runner 的包索引可能过期，直接 install 会 404
       - name: environment
