@@ -264,6 +264,7 @@ SecMain (VOID)
 VOID
 SecEntry (VOID)
 {
+  SecBand (20, BAND_CYAN);   /* liuqin: first C code in the FD */
   // The previous stage ran with its caches on. Clean and invalidate them before anything else: the UEFI writes its HOB tables and heap with
   // the MMU and caches off, and lines the previous stage left would hide those writes (or be written back over them) once the caches are on.
   SecCleanInvalidateDataCacheAll ();

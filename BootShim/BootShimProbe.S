@@ -77,6 +77,22 @@ _Dead:
   wfe
   b     _Dead
 #else
+  /* Hold the marker long enough to photograph before handing over. */
+  mrs   x4, cntfrq_el0
+  cbnz  x4, 3f
+  ldr   x4, =19200000
+3:
+  mov   x5, #PROBE_HOLD_S
+  mul   x4, x4, x5
+  isb
+  mrs   x5, cntpct_el0
+  add   x4, x4, x5
+4:
+  isb
+  mrs   x5, cntpct_el0
+  cmp   x5, x4
+  b.lo  4b
+
   mov   x0, x12
   mov   x4, x11
   ldr   x5, =FD_BASE
