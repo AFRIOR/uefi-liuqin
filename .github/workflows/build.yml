@@ -62,9 +62,13 @@ jobs:
           path: uefi-liuqin/Binaries/liuqin
 
       - name: tools
+        env:
+          # Homebrew 的 PATH shadow 提示会让 brew 返回非零，加上 -e 会直接终止步骤
+          HOMEBREW_NO_PATH_SHADOW_CHECK: 1
+          HOMEBREW_NO_ENV_HINTS: 1
         run: |
           # mono 供 mu_nasm 的 NuGet 解包；nasm/iasl 兜底
-          brew install llvm lld python@3.11 dtc nasm mono
+          brew install llvm lld python@3.11 dtc nasm mono || echo "::warning::brew exited $?"
           LLVM_BIN="$(brew --prefix llvm)/bin"
           LLD_BIN="$(brew --prefix lld)/bin"
           # Homebrew 的 llvm/lld 是 keg-only：本步骤内要 export，后续步骤用 GITHUB_PATH
@@ -73,7 +77,7 @@ jobs:
           echo "$LLD_BIN" >> "$GITHUB_PATH"
           ok=1
           for t in clang lld-link llvm-objcopy llvm-ar llvm-nm llvm-rc llvm-lib python3.11 dtc mono; do
-            command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
+            if ! command -v "$t" >/dev/null; then echo "missing tool: $t"; ok=0; fi
           done
           [ "$ok" = 1 ]
           python3.11 -V
