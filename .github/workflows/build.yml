@@ -19,6 +19,10 @@ name: build-firmware
 on:
   workflow_dispatch:
     inputs:
+      device:
+        description: "Device package to build (liuqin, or sheng as a control)"
+        type: string
+        default: "liuqin"
       release:
         description: "Build type"
         type: choice
@@ -98,7 +102,7 @@ jobs:
           export PATH="/usr/lib/llvm-18/bin:$PATH"
           export CLANG_BIN="/usr/lib/llvm-18/bin/"
           # -u 先跑 stuart_update 拉 Mu-Basetools / nasm / iasl 等外部依赖
-          .venv/bin/python build_uefi.py -d liuqin -r "${{ inputs.release || 'RELEASE' }}" -u
+          .venv/bin/python build_uefi.py -d "${{ inputs.device || 'liuqin' }}" -r "${{ inputs.release || 'RELEASE' }}" -u
           ls -l Build/liuqinPkg/*/FV/*.fd
 
       - name: firmware volume
@@ -108,14 +112,14 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: |
-            uefi-liuqin/Build/liuqinPkg/*/FV/SILICIUM_UEFI.fd
-            uefi-liuqin/Build/liuqinPkg/*/FV/*.fv
+            uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/SILICIUM_UEFI.fd
+            uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/*.fv
             uefi-liuqin/Build/BUILDLOG_liuqinPkg.txt
 
       # FD 必须装进 0xA7100000 + 0x300000 的窗口
       - name: size check
         run: |
-          fd=$(ls uefi-liuqin/Build/liuqinPkg/*/FV/SILICIUM_UEFI.fd)
+          fd=$(ls uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/SILICIUM_UEFI.fd)
           size=$(stat -c%s "$fd")
           limit=$((0x300000))
           echo "FD: $size bytes, window: $limit bytes"
