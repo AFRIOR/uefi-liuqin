@@ -26,7 +26,12 @@ extern UINT64  gSecEntryArg0;
 // Helper.S: clean and invalidate every data cache level by set/way (see there).
 extern VOID SecCleanInvalidateDataCacheAll (VOID);
 
+// liuqin: the frame-buffer debug port reads a handoff structure at the end of the
+// framebuffer that this board's ABL does not provide, so calling this constructor
+// faults and the firmware resets. Guarded so a board without that handoff can skip it.
+#ifndef SILICIUM_SEC_NO_FB_DEBUG
 extern RETURN_STATUS EFIAPI BaseDebugLibSerialPortConstructor (VOID);
+#endif
 extern RETURN_STATUS EFIAPI ExtractGuidedSectionLibConstructor (VOID);
 extern RETURN_STATUS EFIAPI ArmMmuBaseLibConstructor (VOID);
 extern RETURN_STATUS EFIAPI LzmaDecompressLibConstructor (VOID);
@@ -181,7 +186,9 @@ SecMain (VOID)
 
   // Run Library Cconstructors
   DEBUG ((EFI_D_WARN, "SEC: constructor debug\n"));
+#ifndef SILICIUM_SEC_NO_FB_DEBUG
   BaseDebugLibSerialPortConstructor ();
+#endif
   DEBUG ((EFI_D_WARN, "SEC: constructor guided-section\n"));
   ExtractGuidedSectionLibConstructor ();
   DEBUG ((EFI_D_WARN, "SEC: constructor mmu\n"));

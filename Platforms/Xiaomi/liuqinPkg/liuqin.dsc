@@ -14,6 +14,7 @@
 #
 ################################################################################
 [Defines]
+  DEFINE SILICIUM_SEC_NO_FB_DEBUG = TRUE
   PLATFORM_NAME                  = liuqin
   PLATFORM_GUID                  = 44D83809-B5D7-4B67-BBB3-D43903978B66
   PLATFORM_VERSION               = 0.1
