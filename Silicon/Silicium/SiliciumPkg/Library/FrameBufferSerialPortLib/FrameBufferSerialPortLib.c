@@ -259,7 +259,14 @@ GetFrameBufferMemory (
   LocateMemoryRegionByName ("Display Reserved", &FbRegion);
   LocateMemoryRegionByName ("Display_Reserved", &FbRegion);
   if (!FbRegion.Address && !FbRegion.Length) {
-    return EFI_NOT_FOUND;
+    //
+    // liuqin: the memory-map lookup can fail before the map is published. The ABL splash
+    // region is known on this board (0xB8000000 + 0x2B00000, confirmed in uefiplat.cfg),
+    // so fall back to it instead of going silent.
+    //
+    *Base   = 0xB8000000ULL;
+    *Length = 0x02B00000ULL;
+    return EFI_SUCCESS;
   }
 
   // Pass Frame Buffer Memory

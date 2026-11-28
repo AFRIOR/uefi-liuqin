@@ -14,7 +14,6 @@
 #
 ################################################################################
 [Defines]
-  DEFINE SILICIUM_SEC_NO_FB_DEBUG = TRUE
   PLATFORM_NAME                  = liuqin
   PLATFORM_GUID                  = 44D83809-B5D7-4B67-BBB3-D43903978B66
   PLATFORM_VERSION               = 0.1
@@ -140,8 +139,3 @@
 [BuildOptions]
   *_CLANGPDB_AARCH64_CC_FLAGS = -Wno-format -Wno-incompatible-pointer-types
 
-#
-# DSC DEFINE only creates a build variable; the C preprocessor needs -D.
-#
-[BuildOptions]
-  *_*_AARCH64_CC_FLAGS = -D SILICIUM_SEC_NO_FB_DEBUG

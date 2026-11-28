@@ -159,11 +159,8 @@
   # Debug Libraries
   #
 !if $(TARGET) == DEBUG
-  # liuqin: the frame-buffer debug port reads a handoff structure at the end of the
-  # framebuffer that this board's ABL does not provide, so the first debug print faults
-  # and the firmware resets. Use the Null instances until a serial path exists.
-  SerialPortLib|MdePkg/Library/BaseSerialPortLibNull/BaseSerialPortLibNull.inf
-  DebugLib|MdePkg/Library/BaseDebugLibNull/BaseDebugLibNull.inf
+  SerialPortLib|SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.inf
+  DebugLib|MdePkg/Library/BaseDebugLibSerialPort/BaseDebugLibSerialPort.inf
 !else
   SerialPortLib|MdePkg/Library/BaseSerialPortLibNull/BaseSerialPortLibNull.inf
   DebugLib|MdePkg/Library/BaseDebugLibNull/BaseDebugLibNull.inf
