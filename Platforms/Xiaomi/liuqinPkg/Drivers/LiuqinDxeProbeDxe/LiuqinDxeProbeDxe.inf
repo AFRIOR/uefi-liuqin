@@ -1,0 +1,43 @@
+## @file
+#  DXE-side self-drawn diagnostic probe for liuqin.
+#
+#  The vendor DisplayDxe does not produce a GOP on this board, so DXE has no text console.
+#  This driver paints handle counts and protocol flags straight into the scan-out buffer.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = LiuqinDxeProbeDxe
+  FILE_GUID                      = 7f2c1a44-9b3e-4c8d-9f61-2d5a8e0c4b17
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = LiuqinDxeProbeEntry
+
+[Sources]
+  LiuqinDxeProbeDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  DebugLib
+  BaseMemoryLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid
+  gEfiSimpleTextOutProtocolGuid
+  gEfiUsb2HcProtocolGuid
+  gEfiUsb3HcProtocolGuid
+  gEfiDevicePathProtocolGuid
+
+[Guids]
+  gEfiEventReadyToBootGuid
+
+[Depex]
+  TRUE

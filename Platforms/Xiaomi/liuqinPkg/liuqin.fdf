@@ -84,6 +84,8 @@ READ_LOCK_STATUS   = TRUE
 !include Include/VENDOR_USB.inc
 !endif
 
+  INF liuqinPkg/Drivers/LiuqinDxeProbeDxe/LiuqinDxeProbeDxe.inf
+
 !include Include/DXE.inc
   !include Include/RAW.inc
 
