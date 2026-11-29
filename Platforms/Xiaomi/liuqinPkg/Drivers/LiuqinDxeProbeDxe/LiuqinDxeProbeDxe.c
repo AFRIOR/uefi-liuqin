@@ -146,10 +146,10 @@ OnReadyToBoot (
   PaintHex (LOG_Y0 + (LOG_LINE * 2),   0xFF00FF00, DevPathCount, 4);
 
   //
-  // Hold the panel so the numbers can be read at leisure; the board otherwise resets a few
-  // seconds after ReadyToBoot. 300 x 1 s, then fall through and let the boot continue.
+  // Encode the flags as a stall so the result can be measured from the host: the board
+  // resets a few seconds after ReadyToBoot, so "time to adb reappearing" = baseline + 8*flags.
   //
-  for (Index = 0; Index < 300; Index++) {
+  for (Index = 0; Index < (Flags * 8); Index++) {
     gBS->Stall (1000000);
   }
 }
@@ -165,11 +165,11 @@ LiuqinDxeProbeEntry (
   EFI_EVENT   Event;
 
   //
-  // Marker at entry: proves this driver was dispatched at all. If 0xAAAA never shows up the
-  // driver was not loaded; if it shows but the ReadyToBoot values do not, BDS never reached
-  // ReadyToBoot.
+  // Marker at entry: proves this driver was dispatched at all, and adds a fixed 5 s stall so
+  // the host can see the difference between "driver ran" and "never loaded".
   //
   PaintHex (2100, 0xFF00FFFF, 0xAAAA, 4);
+  gBS->Stall (5 * 1000000);
 
   Status = gBS->CreateEventEx (
                   EVT_NOTIFY_SIGNAL,
