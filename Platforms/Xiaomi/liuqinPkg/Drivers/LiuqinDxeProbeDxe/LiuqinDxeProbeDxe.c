@@ -144,6 +144,14 @@ OnReadyToBoot (
   PaintHex (LOG_Y0,                    0xFFFFFFFF, HandleCount,  4);
   PaintHex (LOG_Y0 + LOG_LINE,         0xFFFFC000, Flags,        2);
   PaintHex (LOG_Y0 + (LOG_LINE * 2),   0xFF00FF00, DevPathCount, 4);
+
+  //
+  // Hold the panel so the numbers can be read at leisure; the board otherwise resets a few
+  // seconds after ReadyToBoot. 300 x 1 s, then fall through and let the boot continue.
+  //
+  for (Index = 0; Index < 300; Index++) {
+    gBS->Stall (1000000);
+  }
 }
 
 EFI_STATUS
