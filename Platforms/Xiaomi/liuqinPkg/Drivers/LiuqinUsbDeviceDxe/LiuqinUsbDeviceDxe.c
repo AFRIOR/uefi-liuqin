@@ -293,6 +293,17 @@ LiuqinUsbPlatformInit (
     }
     gBS->Stall (10);
   }
+
+  //
+  // A GDSC that never comes up means an MMIO access to the DWC3 will hang the AHB bus and
+  // take the whole firmware with it (observed: the board stopped responding entirely). Bail
+  // out instead of touching the controller.
+  //
+  if ((MmioRead32 ((UINTN)GCC_USB30_GDSCR) & BIT0) != 0) {
+    DEBUG ((DEBUG_ERROR, "LiuqinUsb: GDSC did not power up, skipping DWC3\n"));
+    PaintMark (0xFFFF0000);   // red: GDSC failed
+    return EFI_DEVICE_ERROR;
+  }
   PaintMark (0xFF0000FF);   // blue: GDSC on
 
   // 3. Clocks, in the order mainline enables them.
@@ -622,7 +633,12 @@ LiuqinUsbDeviceEntry (
 
   Status = LiuqinUsbPlatformInit ();
   if (EFI_ERROR (Status)) {
-    return Status;
+    //
+    // Do not touch the controller when the platform did not come up: an MMIO access with the
+    // GDSC off hangs the bus and the board stops responding.
+    //
+    DEBUG ((DEBUG_ERROR, "LiuqinUsb: platform init failed (%r), DWC3 left alone\n", Status));
+    return EFI_SUCCESS;
   }
 
   Dwc3SoftReset ();
