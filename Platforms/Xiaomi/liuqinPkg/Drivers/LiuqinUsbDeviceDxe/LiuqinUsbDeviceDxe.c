@@ -413,7 +413,7 @@ Dwc3ConfigureEndpoint (
   Dwc3WaitBits (DWC3_DEPCMD (EpNum), DWC3_DEPCMD_CMDACT, 0, 100000);
 
   // Enable the endpoint.
-  MmioOr32 (mDwc3Base + DWC3_DALEPENA, BIT (EpNum));
+  MmioOr32 (mDwc3Base + DWC3_DALEPENA, (UINT32)(1U << EpNum));
   return EFI_SUCCESS;
 }
 
