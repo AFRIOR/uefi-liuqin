@@ -1,0 +1,36 @@
+## @file
+#  Minimal USB device-mode (CDC-ACM) driver for liuqin.
+#
+#  Gives the firmware a host-visible serial port so UEFI debug output can be read on a PC.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = LiuqinUsbDeviceDxe
+  FILE_GUID                      = 4d2a7c19-6e83-4f5a-8b21-9c7e3d5a1f68
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = LiuqinUsbDeviceEntry
+
+[Sources]
+  LiuqinUsbDeviceDxe.c
+  Dwc3Regs.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  DebugLib
+  BaseLib
+  BaseMemoryLib
+  IoLib
+  MemoryAllocationLib
+
+[Depex]
+  TRUE

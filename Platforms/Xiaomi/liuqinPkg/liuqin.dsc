@@ -127,6 +127,7 @@
   liuqinPkg/Drivers/LiuqinDisplayDepexDxe/LiuqinDisplayDepexDxe.inf
   liuqinPkg/Drivers/LiuqinGopLogDxe/LiuqinGopLogDxe.inf
   liuqinPkg/Drivers/LiuqinDxeProbeDxe/LiuqinDxeProbeDxe.inf
+  liuqinPkg/Drivers/LiuqinUsbDeviceDxe/LiuqinUsbDeviceDxe.inf
   liuqinPkg/Drivers/LiuqinBootMemoryDxe/LiuqinBootMemoryDxe.inf
   UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
   liuqinPkg/Drivers/LiuqinKeyInputDxe/LiuqinKeyInputDxe.inf
