@@ -93,11 +93,10 @@ typedef struct {
 } USB_ENDPOINT_DESCRIPTOR_MIN;
 
 typedef struct {
-  USB_INTERFACE_DESCRIPTOR_MIN  Interface;
-  UINT8                         HeaderLength;
-  UINT8                         HeaderType;
-  UINT8                         HeaderSubtype;
-  UINT16                        BcdCDC;
+  UINT8   Length;
+  UINT8   DescriptorType;
+  UINT8   Subtype;
+  UINT16  BcdCDC;
 } USB_CDC_HEADER_FUNCTIONAL;
 
 typedef struct {
