@@ -31,7 +31,7 @@
   # 1 = also load the stock vendor hardware drivers (SMEM, clocks, RPMh, UFS,
   #     USB, charger, ...). Their initialization currently blanks the panel.
   #
-  LIUQIN_VENDOR_HW                = 1
+  LIUQIN_VENDOR_HW                = 0
 !ifndef LIUQIN_BOOT_GUARD
   DEFINE LIUQIN_BOOT_GUARD         = 0
 !endif
