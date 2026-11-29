@@ -33,6 +33,9 @@
   #
   LIUQIN_VENDOR_HW                = 0
   DEFINE LIUQIN_VENDOR_USB        = 0
+  # Our own DWC3 device-mode CDC-ACM driver. Off by default: it currently hangs
+  # the board (an MMIO read to DWC3 stalls the bus), so it needs on-device work.
+  DEFINE LIUQIN_USB_DEVICE        = 0
 !ifndef LIUQIN_BOOT_GUARD
   DEFINE LIUQIN_BOOT_GUARD         = 0
 !endif
@@ -127,7 +130,9 @@
   liuqinPkg/Drivers/LiuqinDisplayDepexDxe/LiuqinDisplayDepexDxe.inf
   liuqinPkg/Drivers/LiuqinGopLogDxe/LiuqinGopLogDxe.inf
   liuqinPkg/Drivers/LiuqinDxeProbeDxe/LiuqinDxeProbeDxe.inf
+!if $(LIUQIN_USB_DEVICE) == 1
   liuqinPkg/Drivers/LiuqinUsbDeviceDxe/LiuqinUsbDeviceDxe.inf
+!endif
   liuqinPkg/Drivers/LiuqinBootMemoryDxe/LiuqinBootMemoryDxe.inf
   UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
   liuqinPkg/Drivers/LiuqinKeyInputDxe/LiuqinKeyInputDxe.inf

@@ -85,7 +85,9 @@ READ_LOCK_STATUS   = TRUE
 !endif
 
   INF liuqinPkg/Drivers/LiuqinDxeProbeDxe/LiuqinDxeProbeDxe.inf
+!if $(LIUQIN_USB_DEVICE) == 1
   INF liuqinPkg/Drivers/LiuqinUsbDeviceDxe/LiuqinUsbDeviceDxe.inf
+!endif
 
 !include Include/DXE.inc
   !include Include/RAW.inc
