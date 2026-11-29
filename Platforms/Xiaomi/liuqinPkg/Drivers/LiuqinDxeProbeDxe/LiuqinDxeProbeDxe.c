@@ -164,6 +164,13 @@ LiuqinDxeProbeEntry (
   EFI_STATUS  Status;
   EFI_EVENT   Event;
 
+  //
+  // Marker at entry: proves this driver was dispatched at all. If 0xAAAA never shows up the
+  // driver was not loaded; if it shows but the ReadyToBoot values do not, BDS never reached
+  // ReadyToBoot.
+  //
+  PaintHex (2100, 0xFF00FFFF, 0xAAAA, 4);
+
   Status = gBS->CreateEventEx (
                   EVT_NOTIFY_SIGNAL,
                   TPL_CALLBACK,
