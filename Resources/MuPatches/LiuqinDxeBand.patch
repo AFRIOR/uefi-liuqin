@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..8be45ae 100644
+index 3c20568..5950a90 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1026 @@
+@@ -1,988 +1,1023 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1002,6 +1002,36 @@ index 3c20568..8be45ae 100644
 +#include "DxeMain.h"
 +
 +//
++// liuqin bring-up: paint a band straight into the scan-out buffer at each DXE milestone.
++// Rows 2400..2780 sit below the SEC markers.
++//
++STATIC
++VOID
++DxeBand (
++  IN UINTN   Row,
++  IN UINT32  Color
++  )
++{
++  volatile UINT32  *Fb;
++  UINTN            X;
++  UINTN            Y;
++
++  Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
++  for (Y = Row; Y < Row + 50; Y++) {
++    for (X = 0; X < 1800; X++) {
++      Fb[(Y * 1800) + X] = Color;
++    }
++  }
++}
++
++#define DXE_GREEN   0xFF00FF00
++#define DXE_YELLOW  0xFF00FFFF
++#define DXE_BLUE    0xFF0000FF
++#define DXE_MAGENTA 0xFFFF00FF
++#define DXE_ORANGE  0xFFFFA500
++#define DXE_WHITE   0xFFFFFFFF
++
++//
 +// DXE Core Global Variables for Protocols from PEI
 +//
 +EFI_HANDLE  mDecompressHandle = NULL;
@@ -1225,38 +1255,6 @@ index 3c20568..8be45ae 100644
 +**/
 +VOID
 +EFIAPI
-+
-+//
-+// liuqin bring-up: paint a band straight into the scan-out buffer at each DXE milestone.
-+// The board has no working debug port before the vendor USB stack is up, so the panel is
-+// the only channel. Rows 2400..2780 are below the SEC markers.
-+//
-+STATIC
-+VOID
-+DxeBand (
-+  IN UINTN   Row,
-+  IN UINT32  Color
-+  )
-+{
-+  volatile UINT32  *Fb;
-+  UINTN            X;
-+  UINTN            Y;
-+
-+  Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
-+  for (Y = Row; Y < Row + 50; Y++) {
-+    for (X = 0; X < 1800; X++) {
-+      Fb[(Y * 1800) + X] = Color;
-+    }
-+  }
-+}
-+
-+#define DXE_GREEN   0xFF00FF00
-+#define DXE_YELLOW  0xFF00FFFF
-+#define DXE_BLUE    0xFF0000FF
-+#define DXE_MAGENTA 0xFFFF00FF
-+#define DXE_ORANGE  0xFFFFA500
-+#define DXE_WHITE   0xFFFFFFFF
-+
 +DxeMain (
 +  IN  VOID  *HobStart
 +  )
@@ -1811,7 +1809,6 @@ index 3c20568..8be45ae 100644
 +  )
 +{
 +  EFI_STATUS  Status;
-+  DxeBand (2400, DXE_GREEN);   /* liuqin: DXE core entered */
 +
 +  //
 +  // Notify other drivers of their last chance to use boot services
