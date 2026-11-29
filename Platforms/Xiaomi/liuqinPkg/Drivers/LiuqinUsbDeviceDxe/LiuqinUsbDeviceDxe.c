@@ -429,6 +429,17 @@ LiuqinUsbConsoleWrite (
   return EFI_SUCCESS;
 }
 
+STATIC
+VOID
+EFIAPI
+LiuqinUsbPollTimer (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  Dwc3PollEvents ();
+}
+
 EFI_STATUS
 EFIAPI
 LiuqinUsbDeviceEntry (
@@ -437,6 +448,7 @@ LiuqinUsbDeviceEntry (
   )
 {
   EFI_STATUS  Status;
+  EFI_EVENT   TimerEvent;
 
   mDwc3Base    = (UINTN)LIUQIN_DWC3_BASE;
   mEventBuffer = AllocateZeroPool (DWC3_EVENT_BUFFER_SIZE);
@@ -452,6 +464,13 @@ LiuqinUsbDeviceEntry (
   Dwc3SoftReset ();
   Dwc3CoreInit ();
   Dwc3Start ();
+
+  // Poll the DWC3 event ring; there is no interrupt controller hookup at this stage.
+  Status = gBS->CreateEvent (EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK,
+                             LiuqinUsbPollTimer, NULL, &TimerEvent);
+  if (!EFI_ERROR (Status)) {
+    gBS->SetTimer (TimerEvent, TimerPeriodic, 100000);   // 10 ms
+  }
 
   DEBUG ((DEBUG_WARN, "LiuqinUsb: DWC3 started, waiting for host\n"));
   return EFI_SUCCESS;
