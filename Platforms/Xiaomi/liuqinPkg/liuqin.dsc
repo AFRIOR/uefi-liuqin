@@ -32,6 +32,7 @@
   #     USB, charger, ...). Their initialization currently blanks the panel.
   #
   LIUQIN_VENDOR_HW                = 0
+  DEFINE LIUQIN_VENDOR_USB        = 1
 !ifndef LIUQIN_BOOT_GUARD
   DEFINE LIUQIN_BOOT_GUARD         = 0
 !endif
