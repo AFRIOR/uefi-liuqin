@@ -113,9 +113,6 @@
 
 [Components]
 
-!if $(LIUQIN_VENDOR_USB) == 1
-!include Include/VENDOR_USB.inc
-!endif
 
 !if $(LIUQIN_BOOT_GUARD) == 1
   liuqinPkg/Drivers/LiuqinBootGuardDxe/LiuqinBootGuardDxe.inf

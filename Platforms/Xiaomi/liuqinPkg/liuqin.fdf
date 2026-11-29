@@ -80,7 +80,11 @@ READ_LOCK_CAP      = TRUE
 READ_LOCK_STATUS   = TRUE
 
   !include Include/APRIORI.inc
-  !include Include/DXE.inc
+  !if $(LIUQIN_VENDOR_USB) == 1
+!include Include/VENDOR_USB.inc
+!endif
+
+!include Include/DXE.inc
   !include Include/RAW.inc
 
   # RAM Manager reads the RAM partition table published by the vendor stack.
