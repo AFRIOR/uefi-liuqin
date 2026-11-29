@@ -110,6 +110,28 @@
 #define DWC3_DEPXFERCFG_XFRLEN(n)   ((n) & 0x7FFFF)
 
 //
+// SETEPCONFIG parameters.
+// param1 (DEPCMDPAR1): endpoint type, max packet size, FIFO number.
+// param0 (DEPCMDPAR0): event enables, endpoint number, action.
+// These bit positions follow the DWC3 databook / Linux core.h; they are marked for
+// verification on the first on-device run.
+//
+#define DWC3_DEPCFG_EP_TYPE(n)          ((n) << 1)
+#define DWC3_DEPCFG_MAX_PACKET_SIZE(n)  ((n) << 3)
+#define DWC3_DEPCFG_FIFO_NUMBER(n)      ((n) << 17)
+
+#define DWC3_DEPCFG_XFER_COMPLETE_EN    BIT8
+#define DWC3_DEPCFG_XFER_IN_PROGRESS_EN BIT9
+#define DWC3_DEPCFG_XFER_NOT_READY_EN   BIT10
+#define DWC3_DEPCFG_EP_NUMBER(n)        ((n) << 25)
+#define DWC3_DEPCFG_ACTION_INIT         0
+
+#define DWC3_EP_TYPE_CONTROL            0
+#define DWC3_EP_TYPE_ISOC               1
+#define DWC3_EP_TYPE_BULK               2
+#define DWC3_EP_TYPE_INTR               3
+
+//
 // Event buffer
 //
 #define DWC3_EVENT_BUFFER_SIZE      0x1000

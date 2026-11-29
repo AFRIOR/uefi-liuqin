@@ -385,6 +385,49 @@ Dwc3Start (
   Dwc3Write (DWC3_DCTL, Dwc3Read (DWC3_DCTL) | DWC3_DCTL_RUN_STOP);
 }
 
+STATIC
+EFI_STATUS
+Dwc3ConfigureEndpoint (
+  IN UINT8   EpNum,
+  IN UINT8   EpType,
+  IN UINT16  MaxPacket,
+  IN UINT8   FifoNum
+  )
+{
+  UINT32  Param0;
+  UINT32  Param1;
+
+  Param1 = DWC3_DEPCFG_EP_TYPE (EpType) |
+           DWC3_DEPCFG_MAX_PACKET_SIZE (MaxPacket) |
+           DWC3_DEPCFG_FIFO_NUMBER (FifoNum);
+
+  Param0 = DWC3_DEPCFG_XFER_COMPLETE_EN |
+           DWC3_DEPCFG_XFER_NOT_READY_EN |
+           DWC3_DEPCFG_EP_NUMBER (EpNum) |
+           DWC3_DEPCFG_ACTION_INIT;
+
+  Dwc3Write (DWC3_DEPCMDPAR0 (EpNum), Param0);
+  Dwc3Write (DWC3_DEPCMDPAR1 (EpNum), Param1);
+  Dwc3Write (DWC3_DEPCMDPAR2 (EpNum), 0);
+  Dwc3Write (DWC3_DEPCMD (EpNum), DWC3_DEPCMD_SETEPCONFIG | DWC3_DEPCMD_CMDACT);
+  Dwc3WaitBits (DWC3_DEPCMD (EpNum), DWC3_DEPCMD_CMDACT, 0, 100000);
+
+  // Enable the endpoint.
+  MmioOr32 (mDwc3Base + DWC3_DALEPENA, BIT (EpNum));
+  return EFI_SUCCESS;
+}
+
+STATIC
+VOID
+Dwc3ConfigureEndpoints (
+  VOID
+  )
+{
+  Dwc3ConfigureEndpoint (EP_BULK_IN,   DWC3_EP_TYPE_BULK, BULK_MAX_PACKET, EP_BULK_IN);
+  Dwc3ConfigureEndpoint (EP_BULK_OUT,  DWC3_EP_TYPE_BULK, BULK_MAX_PACKET, EP_BULK_IN);
+  Dwc3ConfigureEndpoint (EP_NOTIFY_IN, DWC3_EP_TYPE_INTR, 16,              EP_NOTIFY_IN);
+}
+
 /**
   Queue a buffer on the bulk-IN endpoint.
 **/
@@ -440,6 +483,9 @@ UsbHandleSetup (
                               DWC3_DCFG_DEVADDR (Value & 0x7F));
         break;
       case 0x09:  // SET_CONFIGURATION
+        if (Value != 0) {
+          Dwc3ConfigureEndpoints ();
+        }
         mConfigured = (Value != 0);
         break;
       default:
@@ -473,7 +519,8 @@ Dwc3PollEvents (
     case DWC3_EVENT_TYPE_DEVT:
       switch (Event->Type >> 8) {
         case DWC3_EVENT_DEVT_SETUP:
-          CopyMem (mSetupPacket, mEventBuffer, 0);   // payload follows the event
+          // The 8-byte SETUP packet follows the 16-byte event record.
+          CopyMem (mSetupPacket, (UINT8 *)Event + sizeof (DWC3_EVENT), 8);
           UsbHandleSetup (mSetupPacket);
           break;
         case DWC3_EVENT_DEVT_RESET:
