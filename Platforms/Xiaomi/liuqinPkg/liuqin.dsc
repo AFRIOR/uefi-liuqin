@@ -86,10 +86,6 @@
   # Platform PEI
   #
   gQcomPkgTokenSpaceGuid.PcdPlatformType|"LA"
-!if $(LIUQIN_VENDOR_USB) == 1
-!include Include/VENDOR_USB.inc
-!endif
-
 !if $(LIUQIN_VENDOR_HW) == 0
   # Intermittent stall right after "MMU: enabled" (int-103 photos): PlatformPeim scanned the stock UEFI's leftover FD window and
   # called into its scheduler protocol. Without the stock vendor drivers nothing reads those HOBs.
@@ -116,6 +112,11 @@
   ConfigurationMapLib|liuqinPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
 
 [Components]
+
+!if $(LIUQIN_VENDOR_USB) == 1
+!include Include/VENDOR_USB.inc
+!endif
+
 !if $(LIUQIN_BOOT_GUARD) == 1
   liuqinPkg/Drivers/LiuqinBootGuardDxe/LiuqinBootGuardDxe.inf
 !endif
