@@ -16,7 +16,6 @@
   INF Binaries/liuqin/Modules/GlinkDxe/GlinkDxe.inf
   INF Binaries/liuqin/Modules/IPCCDxe/IPCCDxe.inf
   INF Binaries/liuqin/Modules/NpaDxe/NpaDxe.inf
-  INF Binaries/liuqin/Modules/RscRtDxe/RscRtDxe.inf
   INF Binaries/liuqin/Modules/CmdDbDxe/CmdDbDxe.inf
   INF Binaries/liuqin/Modules/ULogDxe/ULogDxe.inf
   INF Binaries/liuqin/Modules/ScmDxeLA/ScmDxeLA.inf
