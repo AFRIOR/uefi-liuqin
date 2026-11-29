@@ -2017,29 +2017,3 @@ index 3c20568..8be45ae 100644
 +
 +  return UefiDecompress (Source, Destination, Scratch);
 +}
-diff --git a/SecurityPkg/DeviceSecurity/SpdmLib/libspdm b/SecurityPkg/DeviceSecurity/SpdmLib/libspdm
---- a/SecurityPkg/DeviceSecurity/SpdmLib/libspdm
-+++ b/SecurityPkg/DeviceSecurity/SpdmLib/libspdm
-@@ -1 +1 @@
--Subproject commit f55cf6d48ec69b4ac60a63903e9c6a2cb0fd155d
-+Subproject commit f55cf6d48ec69b4ac60a63903e9c6a2cb0fd155d-dirty
-diff --git a/UnitTestFrameworkPkg/Library/CmockaLib/cmocka b/UnitTestFrameworkPkg/Library/CmockaLib/cmocka
-index 1cc9cde..37c07d7 160000
---- a/UnitTestFrameworkPkg/Library/CmockaLib/cmocka
-+++ b/UnitTestFrameworkPkg/Library/CmockaLib/cmocka
-@@ -1 +1 @@
--Subproject commit 1cc9cde3448cdd2e000886a26acf1caac2db7cf1
-+Subproject commit 37c07d7ce0e20e09c00d404498e88f2a20dff4f5-dirty
-diff --git a/UnitTestFrameworkPkg/Library/GoogleTestLib/googletest b/UnitTestFrameworkPkg/Library/GoogleTestLib/googletest
-index 86add13..a46a601 160000
---- a/UnitTestFrameworkPkg/Library/GoogleTestLib/googletest
-+++ b/UnitTestFrameworkPkg/Library/GoogleTestLib/googletest
-@@ -1 +1 @@
--Subproject commit 86add13493e5c881d7e4ba77fb91c1f57752b3a4
-+Subproject commit a46a6012a133c7c0929fdae55b321c2fe65f3c5f-dirty
-diff --git a/UnitTestFrameworkPkg/Library/SubhookLib/subhook b/UnitTestFrameworkPkg/Library/SubhookLib/subhook
---- a/UnitTestFrameworkPkg/Library/SubhookLib/subhook
-+++ b/UnitTestFrameworkPkg/Library/SubhookLib/subhook
-@@ -1 +1 @@
--Subproject commit 83d4e1ebef3588fae48b69a7352cc21801cb70bc
-+Subproject commit 83d4e1ebef3588fae48b69a7352cc21801cb70bc-dirty
