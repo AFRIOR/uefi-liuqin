@@ -309,11 +309,29 @@ LiuqinUsbPlatformInit (
   gBS->Stall (1000);
 
   //
-  // TODO(liuqin): the eUSB2 tuning table (squelch, disconnect threshold, HS pre-emphasis)
-  // still has to be written to EUSB2_PHY_BASE. The registers are documented by the mainline
-  // eUSB2 repeater driver; without them the host may fail to detect the device.
+  // 5. eUSB2 repeater: tuning then enable.
+  //    Tune values are the pm8550b table from Linux phy-qcom-eusb2-repeater.c; the enable
+  //    order (tune, RPTR_EN, force 19.2 MHz clock, wait for RPTR_OK) follows the register
+  //    names in that driver.
   //
-  DEBUG ((DEBUG_WARN, "LiuqinUsb: eUSB2 PHY reset released at 0x%lx\n", (UINT64)EUSB2_PHY_BASE));
+  MmioWrite32 ((UINTN)EUSB2_PHY_BASE + EUSB2_TUNE_IUSB2,       0x8);
+  MmioWrite32 ((UINTN)EUSB2_PHY_BASE + EUSB2_TUNE_SQUELCH_U,   0x3);
+  MmioWrite32 ((UINTN)EUSB2_PHY_BASE + EUSB2_TUNE_USB2_PREEM,  0x5);
+
+  MmioOr32 ((UINTN)EUSB2_PHY_BASE + EUSB2_EN_CTL1,      EUSB2_EN_CTL1_RPTR_EN);
+  MmioOr32 ((UINTN)EUSB2_PHY_BASE + EUSB2_FORCE_EN_5,   EUSB2_F_5_CLK_19P2M_EN);
+  MmioOr32 ((UINTN)EUSB2_PHY_BASE + EUSB2_FORCE_VAL_5,  EUSB2_V_5_CLK_19P2M_EN);
+
+  for (Spent = 0; Spent < 100000; Spent += 100) {
+    if ((MmioRead32 ((UINTN)EUSB2_PHY_BASE + EUSB2_RPTR_STATUS) & EUSB2_RPTR_STATUS_OK) != 0) {
+      DEBUG ((DEBUG_INFO, "LiuqinUsb: eUSB2 repeater ready\n"));
+      break;
+    }
+    gBS->Stall (100);
+  }
+  if (Spent >= 100000) {
+    DEBUG ((DEBUG_WARN, "LiuqinUsb: eUSB2 repeater did not report RPTR_OK\n"));
+  }
 
   MmioAnd32 ((UINTN)GCC_USB30_BCR, ~BCR_BLK_ARES);
   gBS->Stall (1000);
@@ -397,14 +415,15 @@ Dwc3ConfigureEndpoint (
   UINT32  Param0;
   UINT32  Param1;
 
-  Param1 = DWC3_DEPCFG_EP_TYPE (EpType) |
+  Param0 = DWC3_DEPCFG_EP_TYPE (EpType) |
            DWC3_DEPCFG_MAX_PACKET_SIZE (MaxPacket) |
-           DWC3_DEPCFG_FIFO_NUMBER (FifoNum);
-
-  Param0 = DWC3_DEPCFG_XFER_COMPLETE_EN |
-           DWC3_DEPCFG_XFER_NOT_READY_EN |
-           DWC3_DEPCFG_EP_NUMBER (EpNum) |
+           DWC3_DEPCFG_FIFO_NUMBER (FifoNum) |
            DWC3_DEPCFG_ACTION_INIT;
+
+  Param1 = DWC3_DEPCFG_XFER_COMPLETE_EN |
+           DWC3_DEPCFG_XFER_NOT_READY_EN |
+           DWC3_DEPCFG_XFER_IN_PROGRESS_EN |
+           DWC3_DEPCFG_EP_NUMBER (EpNum);
 
   Dwc3Write (DWC3_DEPCMDPAR0 (EpNum), Param0);
   Dwc3Write (DWC3_DEPCMDPAR1 (EpNum), Param1);

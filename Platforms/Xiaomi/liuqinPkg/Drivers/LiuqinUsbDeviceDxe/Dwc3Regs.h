@@ -110,26 +110,43 @@
 #define DWC3_DEPXFERCFG_XFRLEN(n)   ((n) & 0x7FFFF)
 
 //
-// SETEPCONFIG parameters.
-// param1 (DEPCMDPAR1): endpoint type, max packet size, FIFO number.
-// param0 (DEPCMDPAR0): event enables, endpoint number, action.
-// These bit positions follow the DWC3 databook / Linux core.h; they are marked for
-// verification on the first on-device run.
+// SETEPCONFIG parameters - exact bit positions from Linux dwc3 gadget.h.
+// parameter 0 goes to DEPCMDPAR0, parameter 1 to DEPCMDPAR1.
 //
-#define DWC3_DEPCFG_EP_TYPE(n)          ((n) << 1)
-#define DWC3_DEPCFG_MAX_PACKET_SIZE(n)  ((n) << 3)
-#define DWC3_DEPCFG_FIFO_NUMBER(n)      ((n) << 17)
+#define DWC3_DEPCFG_EP_TYPE(n)          (((n) & 0x3) << 1)
+#define DWC3_DEPCFG_MAX_PACKET_SIZE(n)  (((n) & 0x7FF) << 3)
+#define DWC3_DEPCFG_FIFO_NUMBER(n)      (((n) & 0x1F) << 17)
+#define DWC3_DEPCFG_BURST_SIZE(n)       (((n) & 0xF) << 22)
+#define DWC3_DEPCFG_ACTION_INIT         (0 << 30)
+#define DWC3_DEPCFG_ACTION_MODIFY       (2 << 30)
 
+#define DWC3_DEPCFG_INT_NUM(n)          (((n) & 0x1F) << 0)
 #define DWC3_DEPCFG_XFER_COMPLETE_EN    BIT8
 #define DWC3_DEPCFG_XFER_IN_PROGRESS_EN BIT9
 #define DWC3_DEPCFG_XFER_NOT_READY_EN   BIT10
-#define DWC3_DEPCFG_EP_NUMBER(n)        ((n) << 25)
-#define DWC3_DEPCFG_ACTION_INIT         0
+#define DWC3_DEPCFG_FIFO_ERROR_EN       BIT11
+#define DWC3_DEPCFG_BINTERVAL_M1(n)     (((n) & 0xFF) << 16)
+#define DWC3_DEPCFG_EP_NUMBER(n)        (((n) & 0x1F) << 25)
 
 #define DWC3_EP_TYPE_CONTROL            0
 #define DWC3_EP_TYPE_ISOC               1
 #define DWC3_EP_TYPE_BULK               2
 #define DWC3_EP_TYPE_INTR               3
+
+//
+// eUSB2 repeater register map (Linux phy-qcom-eusb2-repeater.c).
+//
+#define EUSB2_RPTR_STATUS               0x08
+#define EUSB2_RPTR_STATUS_OK            BIT7
+#define EUSB2_EN_CTL1                   0x46
+#define EUSB2_EN_CTL1_RPTR_EN           BIT7
+#define EUSB2_FORCE_EN_5                0xE8
+#define EUSB2_F_5_CLK_19P2M_EN          BIT6
+#define EUSB2_FORCE_VAL_5               0xED
+#define EUSB2_V_5_CLK_19P2M_EN          BIT6
+#define EUSB2_TUNE_IUSB2                0x51
+#define EUSB2_TUNE_SQUELCH_U            0x54
+#define EUSB2_TUNE_USB2_PREEM           0x57
 
 //
 // Event buffer
