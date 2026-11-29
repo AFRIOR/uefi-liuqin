@@ -32,8 +32,8 @@
 [Protocols]
   gEfiGraphicsOutputProtocolGuid
   gEfiSimpleTextOutProtocolGuid
-  gEfiUsb2HcProtocolGuid
-  gEfiUsb3HcProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiBlockIoProtocolGuid
   gEfiDevicePathProtocolGuid
 
 [Guids]

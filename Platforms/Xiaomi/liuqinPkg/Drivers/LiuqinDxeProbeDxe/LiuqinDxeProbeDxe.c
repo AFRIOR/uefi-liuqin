@@ -17,8 +17,7 @@
 #include <Library/UefiLib.h>
 #include <Protocol/GraphicsOutput.h>
 #include <Protocol/SimpleTextOut.h>
-#include <Protocol/Usb2HostController.h>
-#include <Protocol/UsbHostController.h>
+#include <Protocol/SimpleFileSystem.h>
 #include <Protocol/DevicePath.h>
 
 #define FB_BASE     0xB8000000ULL
@@ -119,12 +118,12 @@ OnReadyToBoot (
     Flags |= BIT1;
   }
 
-  Status = gBS->LocateProtocol (&gEfiUsb2HcProtocolGuid, NULL, &Interface);
+  Status = gBS->LocateProtocol (&gEfiSimpleFileSystemProtocolGuid, NULL, &Interface);
   if (!EFI_ERROR (Status)) {
     Flags |= BIT2;
   }
 
-  Status = gBS->LocateProtocol (&gEfiUsb3HcProtocolGuid, NULL, &Interface);
+  Status = gBS->LocateProtocol (&gEfiBlockIoProtocolGuid, NULL, &Interface);
   if (!EFI_ERROR (Status)) {
     Flags |= BIT3;
   }
