@@ -44,5 +44,4 @@
   INF Binaries/liuqin/Modules/ConSplitterDxe/ConSplitterDxe.inf
   INF Binaries/liuqin/Modules/EnglishDxe/EnglishDxe.inf
   INF Binaries/liuqin/Modules/PrintDxe/PrintDxe.inf
-  INF Binaries/liuqin/Modules/HiiDatabase/HiiDatabase.inf
   INF Binaries/liuqin/Modules/FeatureEnablerDxe/FeatureEnablerDxe.inf
