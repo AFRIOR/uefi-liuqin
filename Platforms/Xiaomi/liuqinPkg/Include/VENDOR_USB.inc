@@ -1,8 +1,8 @@
----# liuqin: minimal vendor subset for the USB device-mode stack.
----# The full vendor set asserts in CoreDispatcher (EFI_NOT_FOUND), so only the pieces the
----# USB function path needs are included here. Add one at a time when something is missing.
+# liuqin: minimal vendor subset for the USB device-mode stack.
+# The full vendor set asserts in CoreDispatcher (EFI_NOT_FOUND), so only the pieces the
+# USB function path needs are included here. Add one at a time when something is missing.
 
----# --- platform services the vendor drivers sit on ---
+# --- platform services the vendor drivers sit on ---
   INF Binaries/liuqin/Modules/ChipInfo/ChipInfo.inf
   INF Binaries/liuqin/Modules/PlatformInfoDxeDriver/PlatformInfoDxeDriver.inf
   INF Binaries/liuqin/Modules/EnvDxe/EnvDxe.inf
@@ -30,7 +30,7 @@
   INF Binaries/liuqin/Modules/TsensDxe/TsensDxe.inf
   INF Binaries/liuqin/Modules/HALIOMMU/HALIOMMU.inf
 
----# --- the USB function stack itself ---
+# --- the USB function stack itself ---
   INF Binaries/liuqin/Modules/UsbPwrCtrlDxe/UsbPwrCtrlDxe.inf
   INF Binaries/liuqin/Modules/UsbfnDwc3Dxe/UsbfnDwc3Dxe.inf
   INF Binaries/liuqin/Modules/UsbConfigDxe/UsbConfigDxe.inf
