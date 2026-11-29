@@ -86,7 +86,9 @@
   # Platform PEI
   #
   gQcomPkgTokenSpaceGuid.PcdPlatformType|"LA"
-!if $(LIUQIN_VENDOR_HW) == 0
+!if ($(LIUQIN_VENDOR_HW) == 0) && ($(LIUQIN_VENDOR_USB) == 0)
+  # Only skip the XBL HOBs when there are no vendor drivers at all: the vendor
+  # platform drivers (SMEM/clock/PMIC/display/UFS/USB) read them.
   # Intermittent stall right after "MMU: enabled" (int-103 photos): PlatformPeim scanned the stock UEFI's leftover FD window and
   # called into its scheduler protocol. Without the stock vendor drivers nothing reads those HOBs.
   gQcomPkgTokenSpaceGuid.PcdBuildXblHobs|FALSE
