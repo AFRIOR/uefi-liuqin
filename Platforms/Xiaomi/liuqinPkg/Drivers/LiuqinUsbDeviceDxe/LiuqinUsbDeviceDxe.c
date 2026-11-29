@@ -203,24 +203,122 @@ Dwc3WaitBits (
   PHY and clock bring-up.
 
   DWC3 cannot leave reset until its PHYs are powered and its clocks are running. On this
-  board that is the eUSB2 repeater (for high speed) plus the QMP combo PHY (for super speed),
-  with the USB GDSC and the cfg_ahb/ref/sleep clocks from GCC.
+  board that is the eUSB2 repeater (high speed only; the device tree sets
+  maximum-speed = "high-speed" and the second PHY is a nop), with the USB30 GDSC and the
+  core/sleep/utmi/phy_aux/cfg-axi/aggr-axi clocks from GCC.
 
-  This is the remaining hardware work: it needs either a small direct GCC driver (register
-  pokes, no RPMh) or a dependency on the vendor clock stack, which is unavailable here.
+  Register offsets are from mainline gcc-sm8450.c:
+    GDSCR            0x49004  bit0 SW_COLLAPSE (0 = on)
+    USB30_PRIM_BCR   0x49000  bit0 reset
+    master_clk       0x49018  bit0 enable, bit31 halt
+    sleep_clk        0x49020  bit0 enable, bit31 halt
+    mock_utmi_clk    0x49024  bit0 enable, bit31 halt
+    phy_aux_clk      0x4905c  bit0 enable, bit31 halt
+    cfg_noc_axi_clk  0x49084  bit0 enable, bit31 halt
+    aggre_axi_clk    0x49088  bit0 enable, bit31 halt
+    QUSB2PHY_PRIM_BCR 0x22000 bit0 reset (eUSB2 PHY)
 **/
+#define GCC_BASE              0x00100000ULL
+#define GCC_USB30_GDSCR       (GCC_BASE + 0x49004)
+#define GCC_USB30_BCR         (GCC_BASE + 0x49000)
+#define GCC_USB30_MASTER_CLK  (GCC_BASE + 0x49018)
+#define GCC_USB30_SLEEP_CLK   (GCC_BASE + 0x49020)
+#define GCC_USB30_UTMI_CLK    (GCC_BASE + 0x49024)
+#define GCC_USB30_PHY_AUX_CLK (GCC_BASE + 0x4905C)
+#define GCC_USB30_CFG_AXI_CLK (GCC_BASE + 0x49084)
+#define GCC_USB30_AGGR_AXI_CLK (GCC_BASE + 0x49088)
+#define GCC_QUSB2PHY_BCR      (GCC_BASE + 0x22000)
+
+#define EUSB2_PHY_BASE        0x088E3000ULL
+
+#define CLK_HALT              BIT31
+#define BCR_BLK_ARES          BIT0
+
+STATIC
+VOID
+PaintMark (
+  IN UINT32  Color
+  )
+{
+  volatile UINT32  *Fb;
+  UINTN            X;
+  UINTN            Y;
+
+  Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
+  for (Y = 2000; Y < 2050; Y++) {
+    for (X = 0; X < 1800; X++) {
+      Fb[(Y * 1800) + X] = Color;
+    }
+  }
+}
+
+STATIC
+VOID
+GccClockOn (
+  IN UINTN  Reg
+  )
+{
+  UINTN  Spent;
+
+  MmioOr32 (Reg, BIT0);
+  for (Spent = 0; Spent < 10000; Spent += 10) {
+    if ((MmioRead32 (Reg) & CLK_HALT) == 0) {
+      return;
+    }
+    gBS->Stall (10);
+  }
+  DEBUG ((DEBUG_WARN, "LiuqinUsb: clock 0x%x still halted\n", Reg));
+}
+
 STATIC
 EFI_STATUS
 LiuqinUsbPlatformInit (
   VOID
   )
 {
+  UINTN  Spent;
+
+  PaintMark (0xFF00FFFF);   // yellow: platform init entered
+
+  // 1. Hold the controller and the PHY in reset while the clocks come up.
+  MmioOr32 ((UINTN)GCC_USB30_BCR, BCR_BLK_ARES);
+  MmioOr32 ((UINTN)GCC_QUSB2PHY_BCR, BCR_BLK_ARES);
+  gBS->Stall (100);
+
+  // 2. Power on the USB30 GDSC: clear SW_COLLAPSE and wait for the read-back.
+  MmioAnd32 ((UINTN)GCC_USB30_GDSCR, ~BIT0);
+  for (Spent = 0; Spent < 10000; Spent += 10) {
+    if ((MmioRead32 ((UINTN)GCC_USB30_GDSCR) & BIT0) == 0) {
+      break;
+    }
+    gBS->Stall (10);
+  }
+  PaintMark (0xFF0000FF);   // blue: GDSC on
+
+  // 3. Clocks, in the order mainline enables them.
+  GccClockOn ((UINTN)GCC_USB30_MASTER_CLK);
+  GccClockOn ((UINTN)GCC_USB30_SLEEP_CLK);
+  GccClockOn ((UINTN)GCC_USB30_UTMI_CLK);
+  GccClockOn ((UINTN)GCC_USB30_PHY_AUX_CLK);
+  GccClockOn ((UINTN)GCC_USB30_CFG_AXI_CLK);
+  GccClockOn ((UINTN)GCC_USB30_AGGR_AXI_CLK);
+  PaintMark (0xFFFF00FF);   // magenta: clocks on
+
+  // 4. Release the PHY, then the controller.
+  MmioAnd32 ((UINTN)GCC_QUSB2PHY_BCR, ~BCR_BLK_ARES);
+  gBS->Stall (1000);
+
   //
-  // TODO(liuqin): power the USB GDSC, enable cfg_ahb/ref/sleep, release the eUSB2 and QMP
-  // PHY resets and set the PHY tuning registers. Until this lands the core stays in reset
-  // and the host sees nothing.
+  // TODO(liuqin): the eUSB2 tuning table (squelch, disconnect threshold, HS pre-emphasis)
+  // still has to be written to EUSB2_PHY_BASE. The registers are documented by the mainline
+  // eUSB2 repeater driver; without them the host may fail to detect the device.
   //
-  DEBUG ((DEBUG_WARN, "LiuqinUsb: platform init not implemented yet\n"));
+  DEBUG ((DEBUG_WARN, "LiuqinUsb: eUSB2 PHY reset released at 0x%lx\n", (UINT64)EUSB2_PHY_BASE));
+
+  MmioAnd32 ((UINTN)GCC_USB30_BCR, ~BCR_BLK_ARES);
+  gBS->Stall (1000);
+  PaintMark (0xFF00FF00);   // green: PHY + controller out of reset
+
   return EFI_SUCCESS;
 }
 
