@@ -35,3 +35,14 @@
   INF Binaries/liuqin/Modules/UsbConfigDxe/UsbConfigDxe.inf
   INF Binaries/liuqin/Modules/UsbDeviceDxe/UsbDeviceDxe.inf
   INF Binaries/liuqin/Modules/UsbInitDxe/UsbInitDxe.inf
+
+# --- display chain: GOP + text console so BDS and the boot manager can draw ---
+  INF Binaries/liuqin/Modules/DisplayDxe/DisplayDxe.inf
+  INF Binaries/liuqin/Modules/FontDxe/FontDxe.inf
+  INF Binaries/liuqin/Modules/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
+  INF Binaries/liuqin/Modules/ConPlatformDxe/ConPlatformDxe.inf
+  INF Binaries/liuqin/Modules/ConSplitterDxe/ConSplitterDxe.inf
+  INF Binaries/liuqin/Modules/EnglishDxe/EnglishDxe.inf
+  INF Binaries/liuqin/Modules/PrintDxe/PrintDxe.inf
+  INF Binaries/liuqin/Modules/HiiDatabase/HiiDatabase.inf
+  INF Binaries/liuqin/Modules/FeatureEnablerDxe/FeatureEnablerDxe.inf
