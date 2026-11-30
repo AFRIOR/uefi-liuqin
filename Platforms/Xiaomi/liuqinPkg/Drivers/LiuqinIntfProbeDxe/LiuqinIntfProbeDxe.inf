@@ -1,0 +1,31 @@
+## @file
+#  Read-only probe of the liuqin DPU INTF_1 tear block (autorefresh).
+#
+#  Confirms the tear register offsets on real hardware before anything is written.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = LiuqinIntfProbeDxe
+  FILE_GUID                      = 5c41b8e2-7a9d-4f36-b153-0d8e26c74a91
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = LiuqinIntfProbeEntry
+
+[Sources]
+  LiuqinIntfProbeDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  BaseLib
+  IoLib
+
+[Depex]
+  TRUE
