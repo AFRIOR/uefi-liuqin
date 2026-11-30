@@ -292,7 +292,12 @@ ConOutEnableCursor (
 }
 
 STATIC EFI_SIMPLE_TEXT_OUTPUT_MODE  mConOutMode = {
-  0, FALSE, 0, 0, L"\r\n"
+  0,      // MaxMode
+  0,      // Mode
+  0,      // Attribute
+  0,      // CursorColumn
+  0,      // CursorRow
+  FALSE   // CursorVisible
 };
 
 STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  mConOut = {
