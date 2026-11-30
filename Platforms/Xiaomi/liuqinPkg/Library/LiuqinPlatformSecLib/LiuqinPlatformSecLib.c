@@ -37,7 +37,9 @@ PlatformInitialize (VOID)
     LiuqinWatchdogCall (0x84000009, 0, 0);
     for (;;) __asm__ volatile ("wfe");
   }
-  LiuqinPrepareMemoryMap ((CONST VOID *)(UINTN)gSecEntryArg0);
+  // liuqin: the memory map is now a static table (reference build);
+  // there is no runtime preparation step.
+  (VOID)gSecEntryArg0;
   CONST UINT16 MdpStreams[] = { 0x1C00, 0x1C01, 0x1C03, 0x1C04, 0x2801, 0x2C01 };
   ArmSmmuDetach (MdpStreams, ARRAY_SIZE (MdpStreams));
 }
