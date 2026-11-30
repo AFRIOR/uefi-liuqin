@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..26d2c06 100644
+index 3c20568..2585e09 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1469 @@
+@@ -1,988 +1,1472 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1611,21 +1611,24 @@ index 3c20568..26d2c06 100644
 +};
 +
 +/**
-+  Install the GOP and the text console, then point the system table at them.
++  Install the GOP and the text console, and report progress as horizontal strips
++  across the TOP of the panel.
 +
 +  Uses the DXE Core's own CoreInstallProtocolInterface and gDxeCoreST rather than
 +  gBS/gST: those belong to UefiBootServicesTableLib and are not guaranteed to be
-+  populated inside the core (a first attempt gated on them did nothing).
++  populated inside the core.
 +
-+  This variant is a one-shot diagnostic: it paints the WHOLE panel a single
-+  colour that encodes the outcome and then stops the CPU, so the result can be
-+  read off the screen at leisure instead of being caught mid-boot.
++  Strips, top to bottom, 200 rows each, 20 rows apart:
 +
-+    green    GOP + ConOut + ConIn installed and the system table updated
-+    red      GOP install failed
-+    magenta  ConOut install failed
-+    blue     ConIn install failed
-+    yellow   gDxeCoreST was NULL
++    white    this function was reached
++    green    GOP installed        / red on failure
++    green    ConOut installed     / red on failure
++    green    ConIn installed      / red on failure
++    green    system table updated / red if gDxeCoreST was NULL
++
++  A missing strip means execution stopped at that step, which is exactly what a
++  fault in one of the calls would look like. The panel is not cleared, so the
++  milestone bands further down stay visible.
 +**/
 +STATIC
 +VOID
@@ -1634,58 +1637,58 @@ index 3c20568..26d2c06 100644
 +  )
 +{
 +  EFI_STATUS  Status;
-+  UINT32      Result;
++  UINTN       Row;
 +
-+  Result = 0xFF00FFFF;   // yellow: did not even get through
++  // Step 0: prove this function ran at all.
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 200, 0xFFFFFFFF);   // white
 +
++  // Step 1: GOP.
++  Row = 220;
 +  Status = CoreInstallProtocolInterface (
 +             &mLiuqinGopHandle,
 +             (EFI_GUID *)&mLiuqinGopGuid,
 +             EFI_NATIVE_INTERFACE,
 +             &mLiuqinGop
 +             );
-+  if (EFI_ERROR (Status)) {
-+    Result = 0xFFFF0000;   // red: GOA install failed
++  LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  // Step 2: ConOut.
++  Row += 220;
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinConOutGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinConOut
++             );
++  LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  // Step 3: ConIn.
++  Row += 220;
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinConInGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinConIn
++             );
++  LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  // Step 4: publish the console on the system table.
++  Row += 220;
++  if (gDxeCoreST != NULL) {
++    gDxeCoreST->ConOut              = &mLiuqinConOut;
++    gDxeCoreST->ConIn               = &mLiuqinConIn;
++    gDxeCoreST->ConsoleOutHandle    = mLiuqinGopHandle;
++    gDxeCoreST->ConsoleInHandle     = mLiuqinGopHandle;
++    gDxeCoreST->StandardErrorHandle = mLiuqinGopHandle;
++    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFF00FF00);
 +  } else {
-+    Status = CoreInstallProtocolInterface (
-+               &mLiuqinGopHandle,
-+               (EFI_GUID *)&mLiuqinConOutGuid,
-+               EFI_NATIVE_INTERFACE,
-+               &mLiuqinConOut
-+               );
-+    if (EFI_ERROR (Status)) {
-+      Result = 0xFFFF00FF;   // magenta: ConOut install failed
-+    } else {
-+      Status = CoreInstallProtocolInterface (
-+                 &mLiuqinGopHandle,
-+                 (EFI_GUID *)&mLiuqinConInGuid,
-+                 EFI_NATIVE_INTERFACE,
-+                 &mLiuqinConIn
-+                 );
-+      if (EFI_ERROR (Status)) {
-+        Result = 0xFF0000FF;   // blue: ConIn install failed
-+      } else if (gDxeCoreST == NULL) {
-+        Result = 0xFFFFFF00;   // yellow: no system table
-+      } else {
-+        gDxeCoreST->ConOut              = &mLiuqinConOut;
-+        gDxeCoreST->ConIn               = &mLiuqinConIn;
-+        gDxeCoreST->ConsoleOutHandle    = mLiuqinGopHandle;
-+        gDxeCoreST->ConsoleInHandle     = mLiuqinGopHandle;
-+        gDxeCoreST->StandardErrorHandle = mLiuqinGopHandle;
-+        Result = 0xFF00FF00;   // green: console live
-+      }
-+    }
++    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFFFF0000);
 +  }
 +
-+  // Fill the panel with the verdict and stop, so the screen can be inspected
-+  // whenever it is convenient.
-+  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, Result);
-+
-+  if (Result == 0xFF00FF00) {
-+    mLiuqinCurX = 0;
-+    mLiuqinCurY = 0;
-+    mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
-+  }
++  // Say so on the console too, then hold so the strips can be read.
++  mLiuqinCurX = 0;
++  mLiuqinCurY = 60;
++  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
 +
 +  CpuDeadLoop ();
 +}
