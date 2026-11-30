@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..5950a90 100644
+index 3c20568..9f4b131 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1023 @@
+@@ -1,988 +1,1420 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1000,36 +1000,9 @@ index 3c20568..5950a90 100644
 +**/
 +
 +#include "DxeMain.h"
-+
-+//
-+// liuqin bring-up: paint a band straight into the scan-out buffer at each DXE milestone.
-+// Rows 2400..2780 sit below the SEC markers.
-+//
-+STATIC
-+VOID
-+DxeBand (
-+  IN UINTN   Row,
-+  IN UINT32  Color
-+  )
-+{
-+  volatile UINT32  *Fb;
-+  UINTN            X;
-+  UINTN            Y;
-+
-+  Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
-+  for (Y = Row; Y < Row + 50; Y++) {
-+    for (X = 0; X < 1800; X++) {
-+      Fb[(Y * 1800) + X] = Color;
-+    }
-+  }
-+}
-+
-+#define DXE_GREEN   0xFF00FF00
-+#define DXE_YELLOW  0xFF00FFFF
-+#define DXE_BLUE    0xFF0000FF
-+#define DXE_MAGENTA 0xFFFF00FF
-+#define DXE_ORANGE  0xFFFFA500
-+#define DXE_WHITE   0xFFFFFFFF
++#include <Protocol/GraphicsOutput.h>
++#include <Protocol/SimpleTextOut.h>
++#include <Protocol/SimpleTextIn.h>
 +
 +//
 +// DXE Core Global Variables for Protocols from PEI
@@ -1252,6 +1225,434 @@ index 3c20568..5950a90 100644
 +
 +  @return This function should never return.
 +
++
++//
++// ===========================================================================
++//  liuqin bring-up: a complete GOP + text console compiled straight into the
++//  DXE Core.
++//
++//  Why here: the drivers in liuqinPkg are built into the firmware volume but do
++//  not get to install their protocols, and BDS needs ConOut before it will run
++//  the boot manager. This code runs unconditionally inside DxeMain, which is
++//  proven to execute (the colour bands come from the same place).
++//
++//  Framebuffer: the ABL splash region, 0xB8000000, 1800x2880, 32 bpp, pitch
++//  7200 (uefiplat.cfg "Display Reserved" / the stock panel: 1800x2880 video
++//  mode dual-DSI).
++// ===========================================================================
++//
++
++#define LIUQIN_FB_BASE      0xB8000000ULL
++#define LIUQIN_FB_WIDTH     1800
++#define LIUQIN_FB_HEIGHT    2880
++#define LIUQIN_FB_PITCH     7200          // bytes per line
++#define LIUQIN_FONT_W       8             // 6 px glyph + 2 px gap
++#define LIUQIN_FONT_H       10
++#define LIUQIN_FONT_SCALE   2
++#define LIUQIN_COLS         (LIUQIN_FB_WIDTH  / (LIUQIN_FONT_W * LIUQIN_FONT_SCALE))
++#define LIUQIN_ROWS         (LIUQIN_FB_HEIGHT / (LIUQIN_FONT_H * LIUQIN_FONT_SCALE))
++
++STATIC CONST EFI_GUID  mLiuqinGopGuid = { 0x9042A9DE, 0x23DC, 0x4A38, { 0x96, 0xFB, 0x7A, 0xDE, 0xD0, 0x80, 0x51, 0x6A }};
++STATIC CONST EFI_GUID  mLiuqinConOutGuid = { 0x387477C2, 0x69C7, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }};
++STATIC CONST EFI_GUID  mLiuqinConInGuid  = { 0x387477C1, 0x69C7, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }};
++
++//
++// 5x7 font, ASCII 0x20..0x5F.
++//
++STATIC CONST UINT8  mLiuqinFont[64][7] = {
++  { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }, { 0x00, 0x00, 0x5F, 0x00, 0x00, 0x00, 0x00 },
++  { 0x00, 0x07, 0x00, 0x07, 0x00, 0x00, 0x00 }, { 0x14, 0x7F, 0x14, 0x7F, 0x14, 0x00, 0x00 },
++  { 0x24, 0x2A, 0x7F, 0x2A, 0x12, 0x00, 0x00 }, { 0x23, 0x13, 0x08, 0x64, 0x62, 0x00, 0x00 },
++  { 0x36, 0x49, 0x55, 0x22, 0x50, 0x00, 0x00 }, { 0x00, 0x05, 0x03, 0x00, 0x00, 0x00, 0x00 },
++  { 0x00, 0x1C, 0x22, 0x41, 0x00, 0x00, 0x00 }, { 0x00, 0x41, 0x22, 0x1C, 0x00, 0x00, 0x00 },
++  { 0x08, 0x2A, 0x1C, 0x2A, 0x08, 0x00, 0x00 }, { 0x08, 0x08, 0x3E, 0x08, 0x08, 0x00, 0x00 },
++  { 0x00, 0x50, 0x30, 0x00, 0x00, 0x00, 0x00 }, { 0x08, 0x08, 0x08, 0x08, 0x08, 0x00, 0x00 },
++  { 0x00, 0x60, 0x60, 0x00, 0x00, 0x00, 0x00 }, { 0x20, 0x10, 0x08, 0x04, 0x02, 0x00, 0x00 },
++  { 0x3E, 0x51, 0x49, 0x45, 0x3E, 0x00, 0x00 }, { 0x00, 0x42, 0x7F, 0x40, 0x00, 0x00, 0x00 },
++  { 0x42, 0x61, 0x51, 0x49, 0x46, 0x00, 0x00 }, { 0x21, 0x41, 0x45, 0x4B, 0x31, 0x00, 0x00 },
++  { 0x18, 0x14, 0x12, 0x7F, 0x10, 0x00, 0x00 }, { 0x27, 0x45, 0x45, 0x45, 0x39, 0x00, 0x00 },
++  { 0x3C, 0x4A, 0x49, 0x49, 0x30, 0x00, 0x00 }, { 0x01, 0x71, 0x09, 0x05, 0x03, 0x00, 0x00 },
++  { 0x36, 0x49, 0x49, 0x49, 0x36, 0x00, 0x00 }, { 0x06, 0x49, 0x49, 0x29, 0x1E, 0x00, 0x00 },
++  { 0x00, 0x36, 0x36, 0x00, 0x00, 0x00, 0x00 }, { 0x00, 0x56, 0x36, 0x00, 0x00, 0x00, 0x00 },
++  { 0x08, 0x14, 0x22, 0x41, 0x00, 0x00, 0x00 }, { 0x14, 0x14, 0x14, 0x14, 0x14, 0x00, 0x00 },
++  { 0x00, 0x41, 0x22, 0x14, 0x08, 0x00, 0x00 }, { 0x02, 0x01, 0x51, 0x09, 0x06, 0x00, 0x00 },
++  { 0x32, 0x49, 0x79, 0x41, 0x3E, 0x00, 0x00 }, { 0x7E, 0x11, 0x11, 0x11, 0x7E, 0x00, 0x00 },
++  { 0x7F, 0x49, 0x49, 0x49, 0x36, 0x00, 0x00 }, { 0x3E, 0x41, 0x41, 0x41, 0x22, 0x00, 0x00 },
++  { 0x7F, 0x41, 0x41, 0x22, 0x1C, 0x00, 0x00 }, { 0x7F, 0x49, 0x49, 0x49, 0x41, 0x00, 0x00 },
++  { 0x7F, 0x09, 0x09, 0x09, 0x01, 0x00, 0x00 }, { 0x3E, 0x41, 0x49, 0x49, 0x7A, 0x00, 0x00 },
++  { 0x7F, 0x08, 0x08, 0x08, 0x7F, 0x00, 0x00 }, { 0x00, 0x41, 0x7F, 0x41, 0x00, 0x00, 0x00 },
++  { 0x20, 0x40, 0x41, 0x3F, 0x01, 0x00, 0x00 }, { 0x7F, 0x08, 0x14, 0x22, 0x41, 0x00, 0x00 },
++  { 0x7F, 0x40, 0x40, 0x40, 0x40, 0x00, 0x00 }, { 0x7F, 0x02, 0x0C, 0x02, 0x7F, 0x00, 0x00 },
++  { 0x7F, 0x04, 0x08, 0x10, 0x7F, 0x00, 0x00 }, { 0x3E, 0x41, 0x41, 0x41, 0x3E, 0x00, 0x00 },
++  { 0x7F, 0x09, 0x09, 0x09, 0x06, 0x00, 0x00 }, { 0x3E, 0x41, 0x51, 0x21, 0x5E, 0x00, 0x00 },
++  { 0x7F, 0x09, 0x19, 0x29, 0x46, 0x00, 0x00 }, { 0x46, 0x49, 0x49, 0x49, 0x31, 0x00, 0x00 },
++  { 0x01, 0x01, 0x7F, 0x01, 0x01, 0x00, 0x00 }, { 0x3F, 0x40, 0x40, 0x40, 0x3F, 0x00, 0x00 },
++  { 0x1F, 0x20, 0x40, 0x20, 0x1F, 0x00, 0x00 }, { 0x7F, 0x20, 0x18, 0x20, 0x7F, 0x00, 0x00 },
++  { 0x63, 0x14, 0x08, 0x14, 0x63, 0x00, 0x00 }, { 0x03, 0x04, 0x78, 0x04, 0x03, 0x00, 0x00 },
++  { 0x61, 0x51, 0x49, 0x45, 0x43, 0x00, 0x00 }, { 0x00, 0x7F, 0x41, 0x41, 0x00, 0x00, 0x00 },
++  { 0x02, 0x04, 0x08, 0x10, 0x20, 0x00, 0x00 }, { 0x00, 0x41, 0x41, 0x7F, 0x00, 0x00, 0x00 },
++  { 0x04, 0x02, 0x01, 0x02, 0x04, 0x00, 0x00 }, { 0x40, 0x40, 0x40, 0x40, 0x40, 0x00, 0x00 },
++};
++
++STATIC UINTN  mLiuqinCurX;
++STATIC UINTN  mLiuqinCurY;
++
++STATIC
++VOID
++LiuqinFill (
++  IN UINTN   X0,
++  IN UINTN   Y0,
++  IN UINTN   W,
++  IN UINTN   H,
++  IN UINT32  Color
++  )
++{
++  volatile UINT32  *Fb;
++  UINTN            X;
++  UINTN            Y;
++
++  Fb = (volatile UINT32 *)(UINTN)LIUQIN_FB_BASE;
++  for (Y = Y0; Y < Y0 + H && Y < LIUQIN_FB_HEIGHT; Y++) {
++    for (X = X0; X < X0 + W && X < LIUQIN_FB_WIDTH; X++) {
++      Fb[Y * (LIUQIN_FB_PITCH / 4) + X] = Color;
++    }
++  }
++}
++
++STATIC
++VOID
++LiuqinDrawChar (
++  IN CHAR16  Ch
++  )
++{
++  UINTN  G;
++  UINTN  Row;
++  UINTN  Col;
++  UINT8  Bits;
++  UINTN  X0;
++  UINTN  Y0;
++
++  if (Ch == L'\r') {
++    mLiuqinCurX = 0;
++    return;
++  }
++  if (Ch == L'\n') {
++    mLiuqinCurX = 0;
++    mLiuqinCurY++;
++    return;
++  }
++
++  G  = (Ch >= 0x20 && Ch <= 0x5F) ? (UINTN)(Ch - 0x20) : (UINTN)('?' - 0x20);
++  X0 = mLiuqinCurX * LIUQIN_FONT_W * LIUQIN_FONT_SCALE;
++  Y0 = mLiuqinCurY * LIUQIN_FONT_H * LIUQIN_FONT_SCALE;
++
++  LiuqinFill (X0, Y0, LIUQIN_FONT_W * LIUQIN_FONT_SCALE, LIUQIN_FONT_H * LIUQIN_FONT_SCALE, 0xFF000000);
++  for (Row = 0; Row < 7; Row++) {
++    Bits = mLiuqinFont[G][Row];
++    for (Col = 0; Col < 5; Col++) {
++      if ((Bits >> (4 - Col)) & 1) {
++        LiuqinFill (X0 + (Col * LIUQIN_FONT_SCALE), Y0 + (Row * LIUQIN_FONT_SCALE),
++                    LIUQIN_FONT_SCALE, LIUQIN_FONT_SCALE, 0xFFFFFFFF);
++      }
++    }
++  }
++
++  mLiuqinCurX++;
++  if ( mLiuqinCurX >= LIUQIN_COLS) {
++    mLiuqinCurX = 0;
++    mLiuqinCurY++;
++  }
++  if (mLiuqinCurY >= LIUQIN_ROWS) {
++    mLiuqinCurY = 0;
++  }
++}
++
++//
++// GOP
++//
++STATIC EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  mLiuqinModeInfo = {
++  0,
++  LIUQIN_FB_WIDTH,
++  LIUQIN_FB_HEIGHT,
++  PixelBlueGreenRedReserved8BitPerColor,
++  { 0, 0, 0, 0 },
++  LIUQIN_FB_PITCH / 4
++};
++
++STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE  mLiuqinMode = {
++  1, 0, &mLiuqinModeInfo, sizeof (mLiuqinModeInfo),
++  LIUQIN_FB_BASE, (UINTN)(LIUQIN_FB_PITCH * LIUQIN_FB_HEIGHT)
++};
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinGopQueryMode (
++  IN  EFI_GRAPHICS_OUTPUT_PROTOCOL          *This,
++  IN  UINT32                                ModeNumber,
++  OUT UINTN                                 *SizeOfInfo,
++  OUT EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  **Info
++  )
++{
++  if (ModeNumber != 0) {
++    return EFI_UNSUPPORTED;
++  }
++  *SizeOfInfo = sizeof (mLiuqinModeInfo);
++  *Info       = &mLiuqinModeInfo;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinGopSetMode (
++  IN EFI_GRAPHICS_OUTPUT_PROTOCOL  *This,
++  IN UINT32                        ModeNumber
++  )
++{
++  return (ModeNumber == 0) ? EFI_SUCCESS : EFI_UNSUPPORTED;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinGopBlt (
++  IN EFI_GRAPHICS_OUTPUT_PROTOCOL            *This,
++  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL           *BltBuffer,
++  IN EFI_GRAPHICS_OUTPUT_BLT_OPERATION       BltOperation,
++  IN UINTN                                   SourceX,
++  IN UINTN                                   SourceY,
++  IN UINTN                                   DestinationX,
++  IN UINTN                                   DestinationY,
++  IN UINTN                                   Width,
++  IN UINTN                                   Height,
++  IN UINTN                                   Delta
++  )
++{
++  return EFI_UNSUPPORTED;
++}
++
++STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL  mLiuqinGop = {
++  LiuqinGopQueryMode,
++  LiuqinGopSetMode,
++  LiuqinGopBlt,
++  &mLiuqinMode
++};
++
++//
++// Simple Text Out
++//
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConReset (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN BOOLEAN                          ExtendedVerification
++  )
++{
++  mLiuqinCurX = 0;
++  mLiuqinCurY = 0;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConOutputString (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN CHAR16                           *String
++  )
++{
++  while (*String != 0) {
++    LiuqinDrawChar (*String);
++    String++;
++  }
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConTestString (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN CHAR16                           *String
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConQueryMode (
++  IN  EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN  UINTN                            ModeNumber,
++  OUT UINTN                            *Columns,
++  OUT UINTN                            *Rows
++  )
++{
++  if (ModeNumber != 0) {
++    return EFI_UNSUPPORTED;
++  }
++  *Columns = LIUQIN_COLS;
++  *Rows    = LIUQIN_ROWS;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConSetMode (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN UINTN                            ModeNumber
++  )
++{
++  return (ModeNumber == 0) ? EFI_SUCCESS : EFI_UNSUPPORTED;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConSetAttribute (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN UINTN                            Attribute
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConClearScreen (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This
++  )
++{
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF000000);
++  mLiuqinCurX = 0;
++  mLiuqinCurY = 0;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConSetCursorPosition (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN UINTN                            Column,
++  IN UINTN                            Row
++  )
++{
++  if (Column >= LIUQIN_COLS || Row >= LIUQIN_ROWS) {
++    return EFI_UNSUPPORTED;
++  }
++  mLiuqinCurX = Column;
++  mLiuqinCurY = Row;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConEnableCursor (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN BOOLEAN                          Visible
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC EFI_SIMPLE_TEXT_OUTPUT_MODE  mLiuqinConMode = {
++  0, 0, 0, 0, 0, FALSE
++};
++
++STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  mLiuqinConOut = {
++  LiuqinConReset,
++  LiuqinConOutputString,
++  LiuqinConTestString,
++  LiuqinConQueryMode,
++  LiuqinConSetMode,
++  LiuqinConSetAttribute,
++  LiuqinConClearScreen,
++  LiuqinConSetCursorPosition,
++  LiuqinConEnableCursor,
++  &mLiuqinConMode
++};
++
++//
++// Simple Text In (a stub: nothing ever arrives, but BDS wants the protocol)
++//
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConInReset (
++  IN EFI_SIMPLE_TEXT_INPUT_PROTOCOL  *This,
++  IN BOOLEAN                         ExtendedVerification
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConInReadKeyStroke (
++  IN  EFI_SIMPLE_TEXT_INPUT_PROTOCOL  *This,
++  OUT EFI_INPUT_KEY                   *Key
++  )
++{
++  return EFI_NOT_READY;
++}
++
++STATIC EFI_SIMPLE_TEXT_INPUT_PROTOCOL  mLiuqinConIn = {
++  LiuqinConInReset,
++  LiuqinConInReadKeyStroke,
++  (EFI_EVENT)NULL
++};
++
++/**
++  Install the GOP and the text console, then point the system tables at them.
++
++  Called from DxeMain after the event services are up (so gBS/gST are valid) and before the
++  dispatcher runs, so GraphicsConsoleDxe can also attach to the GOP if it gets dispatched.
++**/
++STATIC
++VOID
++LiuqinInstallConsole (
++  VOID
++  )
++{
++  EFI_STATUS  Status;
++  EFI_HANDLE  Handle;
++
++  if (gBS == NULL || gST == NULL) {
++    return;
++  }
++
++  Handle = NULL;
++  Status = gBS->InstallMultipleProtocolInterfaces (
++                  &Handle,
++                  (EFI_GUID *)&mLiuqinGopGuid,     &mLiuqinGop,
++                  (EFI_GUID *)&mLiuqinConOutGuid,  &mLiuqinConOut,
++                  (EFI_GUID *)&mLiuqinConInGuid,   &mLiuqinConIn,
++                  NULL
++                  );
++  if (EFI_ERROR (Status)) {
++    DxeBand (2800, 0xFFFF0000);   // red: install failed
++    return;
++  }
++
++  // Make the console the one the firmware and BDS use.
++  gST->ConOut           = &mLiuqinConOut;
++  gST->ConIn            = &mLiuqinConIn;
++  gST->ConsoleOutHandle = Handle;
++  gST->ConsoleInHandle  = Handle;
++  gST->StandardErrorHandle = Handle;
++
++  DxeBand (2800, 0xFF00FF00);   // green: console installed
++  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
++}
++
 +**/
 +VOID
 +EFIAPI
@@ -1296,7 +1697,6 @@ index 3c20568..5950a90 100644
 +  // Initialize Memory Services
 +  //
 +  CoreInitializeMemoryServices (&HobStart, &MemoryBaseAddress, &MemoryLength);
-+  DxeBand (2470, DXE_YELLOW);
 +
 +  MemoryProfileInit (HobStart);
 +
@@ -1319,7 +1719,6 @@ index 3c20568..5950a90 100644
 +  // Initialize the Global Coherency Domain Services
 +  //
 +  Status = CoreInitializeGcdServices (&HobStart, MemoryBaseAddress, MemoryLength);
-+  DxeBand (2540, DXE_BLUE);
 +  ASSERT_EFI_ERROR (Status);
 +
 +  //
@@ -1487,7 +1886,6 @@ index 3c20568..5950a90 100644
 +  // Initialize the Event Services
 +  //
 +  Status = CoreInitializeEventServices ();
-+  DxeBand (2610, DXE_MAGENTA);
 +  ASSERT_EFI_ERROR (Status);
 +
 +  //
@@ -1568,14 +1966,13 @@ index 3c20568..5950a90 100644
 +  //
 +  // Initialize the DXE Dispatcher
 +  //
++  LiuqinInstallConsole ();   /* liuqin: GOP + ConOut before the dispatcher */
 +  CoreInitializeDispatcher ();
-+  DxeBand (2680, DXE_ORANGE);
 +
 +  //
 +  // Invoke the DXE Dispatcher
 +  //
 +  CoreDispatcher ();
-+  DxeBand (2750, DXE_WHITE);
 +
 +  //
 +  // Display Architectural protocols that were not loaded if this is DEBUG build
