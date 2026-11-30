@@ -1,5 +1,9 @@
 // Generated from this unit's vendor UEFI image by import-liuqin-uefi.py.
 APRIORI DXE {
+  # liuqin: install the text console before anything else. Without ConOut the BDS
+  # driver cannot hand off, and the vendor console drivers are all gated behind
+  # LIUQIN_VENDOR_HW which is off for this board.
+  INF liuqinPkg/Drivers/LiuqinConsoleDxe/LiuqinConsoleDxe.inf
   INF MdeModulePkg/Core/Dxe/DxeMain.inf
   INF MdeModulePkg/Universal/PCD/Dxe/Pcd.inf
   INF MdeModulePkg/Universal/ReportStatusCodeRouter/RuntimeDxe/ReportStatusCodeRouterRuntimeDxe.inf
