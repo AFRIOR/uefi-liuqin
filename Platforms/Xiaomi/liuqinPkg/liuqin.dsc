@@ -130,6 +130,7 @@
   liuqinPkg/Drivers/LiuqinDisplayDepexDxe/LiuqinDisplayDepexDxe.inf
   liuqinPkg/Drivers/LiuqinGopLogDxe/LiuqinGopLogDxe.inf
   liuqinPkg/Drivers/LiuqinDxeProbeDxe/LiuqinDxeProbeDxe.inf
+  liuqinPkg/Drivers/LiuqinDispccDxe/LiuqinDispccDxe.inf
   liuqinPkg/Drivers/LiuqinConsoleDxe/LiuqinConsoleDxe.inf
 !if $(LIUQIN_USB_DEVICE) == 1
   liuqinPkg/Drivers/LiuqinUsbDeviceDxe/LiuqinUsbDeviceDxe.inf

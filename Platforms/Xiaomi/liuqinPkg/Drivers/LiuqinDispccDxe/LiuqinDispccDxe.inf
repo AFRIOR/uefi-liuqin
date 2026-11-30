@@ -1,0 +1,33 @@
+## @file
+#  Bring up the liuqin DISPLAY_CC clock controller from UEFI.
+#
+#  Register map transcribed from the vendor kernel (liuqin-t-oss,
+#  drivers/clk/qcom/dispcc-waipio.c, compatible "qcom,cape-dispcc").
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = LiuqinDispccDxe
+  FILE_GUID                      = 2b7a9e31-5c68-4f2d-a19b-8e3f04c7d5a2
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = LiuqinDispccEntry
+
+[Sources]
+  LiuqinDispccDxe.c
+  LiuqinDispcc.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  BaseLib
+  IoLib
+
+[Depex]
+  TRUE
