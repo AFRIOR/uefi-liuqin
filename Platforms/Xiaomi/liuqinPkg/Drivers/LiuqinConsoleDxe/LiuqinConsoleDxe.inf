@@ -1,0 +1,38 @@
+## @file
+#  Minimal Simple Text Output/Input console for liuqin (no GOP on this board).
+#
+#  BdsDxe needs ConOut/ConIn before it will run the boot manager, so this driver installs
+#  both and renders text straight into the ABL splash framebuffer.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = LiuqinConsoleDxe
+  FILE_GUID                      = 8e1d4c62-3a7f-49b5-b2d8-6c05f9a71e34
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = LiuqinConsoleEntry
+
+[Sources]
+  LiuqinConsoleDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  DebugLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+
+[Protocols]
+  gEfiSimpleTextOutProtocolGuid
+  gEfiSimpleTextInProtocolGuid
+
+[Depex]
+  TRUE
