@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..c3cf09f 100644
+index 3c20568..9c4d92b 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1518 @@
+@@ -1,988 +1,1522 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1241,7 +1241,12 @@ index 3c20568..c3cf09f 100644
 +#define LIUQIN_FB_PITCH     7200
 +#define LIUQIN_FONT_W       8
 +#define LIUQIN_FONT_H       10
-+#define LIUQIN_FONT_SCALE   2
++//
++// Scale 2 gave ~10x14 pixel glyphs, roughly 20 rows tall on a 2880-row panel:
++// effectively invisible. Scale 10 makes each glyph 80x100, so the message is
++// legible from any viewing distance.
++//
++#define LIUQIN_FONT_SCALE   10
 +#define LIUQIN_COLS         (LIUQIN_FB_WIDTH  / (LIUQIN_FONT_W * LIUQIN_FONT_SCALE))
 +#define LIUQIN_ROWS         (LIUQIN_FB_HEIGHT / (LIUQIN_FONT_H * LIUQIN_FONT_SCALE))
 +
@@ -1726,8 +1731,7 @@ index 3c20568..c3cf09f 100644
 +  mLiuqinCurX = 0;
 +  mLiuqinCurY = 0;
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF000000);
-+  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
-+  mLiuqinConOut.OutputString (&mLiuqinConOut, L"BDS SHOULD NOW SEE ConOut\n");
++  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN OK\nGOP AND CONOUT LIVE\n");
 +
 +  //
 +  // Return, so the DXE dispatcher and then BDS run with a console in place.
