@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..7f35170 100644
+index 3c20568..c3cf09f 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1516 @@
+@@ -1,988 +1,1518 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1639,13 +1639,12 @@ index 3c20568..7f35170 100644
 +}
 +
 +/**
-+  Tell at the very top of DxeMain.
++  Tell at the very top of DxeMain: a short blue flash over the whole panel.
 +
-+  The whole panel is filled bright blue and held for a minute, then the strip
-+  goes grey and boot continues. This is the one unambiguous question right now:
-+  does the patched DxeCore execute at all? A full blue screen means yes; the
-+  milestone bands alone mean execution never got here, so the hang is earlier,
-+  in SEC or PEI.
++  Confirmed elsewhere that this code does run: the marker string sits inside the
++  EFI_FV_FILETYPE_DXE_CORE file (D6A2CB7F-6A18-4E2F-B43B-9920A733700A) of FVMAIN,
++  and the DXE driver LiuqinIntfProbeDxe paints its readouts on real hardware. The
++  flash is short so it does not hold up the dispatcher.
 +**/
 +STATIC
 +VOID
@@ -1654,7 +1653,7 @@ index 3c20568..7f35170 100644
 +  )
 +{
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF0000FF);   // blue: DXE core runs
-+  LiuqinStall (60);
++  LiuqinStall (3);
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFF808080);                // grey: carrying on
 +}
 +
@@ -1722,10 +1721,13 @@ index 3c20568..7f35170 100644
 +    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFFFF0000);
 +  }
 +
-+  // Say so on the console too.
++  // Clear the panel and print through our own console, which proves the text
++  // path works before BDS is allowed to use it.
 +  mLiuqinCurX = 0;
-+  mLiuqinCurY = 60;
++  mLiuqinCurY = 0;
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF000000);
 +  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
++  mLiuqinConOut.OutputString (&mLiuqinConOut, L"BDS SHOULD NOW SEE ConOut\n");
 +
 +  //
 +  // Return, so the DXE dispatcher and then BDS run with a console in place.
