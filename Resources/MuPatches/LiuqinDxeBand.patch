@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..2585e09 100644
+index 3c20568..ccb8246 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1472 @@
+@@ -1,988 +1,1481 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1685,12 +1685,21 @@ index 3c20568..2585e09 100644
 +    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFFFF0000);
 +  }
 +
-+  // Say so on the console too, then hold so the strips can be read.
++  // Say so on the console too.
 +  mLiuqinCurX = 0;
 +  mLiuqinCurY = 60;
 +  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
 +
-+  CpuDeadLoop ();
++  //
++  // Hold forever. A plain CpuDeadLoop (or an empty loop) can be folded away by
++  // the optimiser, and a watchdog or the normal "no boot option" path would then
++  // return the tablet to Android within seconds, which is why earlier attempts
++  // were never visible. This loop has a side effect the compiler must keep, so
++  // the strips stay on the panel until the tablet is force-rebooted.
++  //
++  for ( ; ; ) {
++    LiuqinFill (0, 0, 8, 8, 0xFFFFFFFF);
++  }
 +}
 +
 +/**
