@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..c5b2e95 100644
+index 3c20568..47d4c0c 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1519 @@
+@@ -1,988 +1,1511 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1639,9 +1639,8 @@ index 3c20568..c5b2e95 100644
 +}
 +
 +/**
-+  Tell at the very top of DxeMain: the top strip turns orange and stays for 20
-+  seconds, then goes grey. Seeing it proves DxeMain's patched code runs; not
-+  seeing it means the patched core never executes.
++  Tell at the very top of DxeMain: the top strip turns orange for three seconds,
++  then goes grey. Seeing it proves DxeMain's patched code runs.
 +**/
 +STATIC
 +VOID
@@ -1650,7 +1649,7 @@ index 3c20568..c5b2e95 100644
 +  )
 +{
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFFFF8000);   // orange: DxeMain code running
-+  LiuqinStall (20);
++  LiuqinStall (3);
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFF808080);   // grey: carrying on
 +}
 +
@@ -1676,11 +1675,7 @@ index 3c20568..c5b2e95 100644
 +  EFI_STATUS  Status;
 +  UINTN       Row;
 +
-+  // Step 0: whole panel cyan, held for a minute so it cannot be missed.
-+  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF00FFFF);
-+  LiuqinStall (60);
-+
-+  // Then the progress strips, top down.
++  // Progress strips, top down.
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 200, 0xFFFFFFFF);   // white: reached
 +
 +  Row = 220;
@@ -1728,14 +1723,11 @@ index 3c20568..c5b2e95 100644
 +  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
 +
 +  //
-+  // Hold forever. A plain CpuDeadLoop (or an empty loop) can be folded away by
-+  // the optimiser, and a watchdog or the normal "no boot option" path would then
-+  // return the tablet to Android. This loop has a side effect the compiler must
-+  // keep, so the strips stay on the panel.
++  // Return, so the DXE dispatcher and then BDS run with a console in place.
++  // Earlier versions ended in an unremovable infinite loop here, which held the
++  // panel long enough to read but also stopped BDS from ever starting; the
++  // platform watchdog then reset the tablet about three minutes later.
 +  //
-+  for ( ; ; ) {
-+    LiuqinFill (0, 0, 8, 8, 0xFFFFFFFF);
-+  }
 +}
 +
 +/**
