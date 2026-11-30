@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..47d4c0c 100644
+index 3c20568..7f35170 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1511 @@
+@@ -1,988 +1,1516 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1639,8 +1639,13 @@ index 3c20568..47d4c0c 100644
 +}
 +
 +/**
-+  Tell at the very top of DxeMain: the top strip turns orange for three seconds,
-+  then goes grey. Seeing it proves DxeMain's patched code runs.
++  Tell at the very top of DxeMain.
++
++  The whole panel is filled bright blue and held for a minute, then the strip
++  goes grey and boot continues. This is the one unambiguous question right now:
++  does the patched DxeCore execute at all? A full blue screen means yes; the
++  milestone bands alone mean execution never got here, so the hang is earlier,
++  in SEC or PEI.
 +**/
 +STATIC
 +VOID
@@ -1648,9 +1653,9 @@ index 3c20568..47d4c0c 100644
 +  VOID
 +  )
 +{
-+  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFFFF8000);   // orange: DxeMain code running
-+  LiuqinStall (3);
-+  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFF808080);   // grey: carrying on
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF0000FF);   // blue: DXE core runs
++  LiuqinStall (60);
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFF808080);                // grey: carrying on
 +}
 +
 +/**
