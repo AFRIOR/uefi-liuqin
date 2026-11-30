@@ -130,7 +130,6 @@
   liuqinPkg/Drivers/LiuqinDisplayDepexDxe/LiuqinDisplayDepexDxe.inf
   liuqinPkg/Drivers/LiuqinGopLogDxe/LiuqinGopLogDxe.inf
   liuqinPkg/Drivers/LiuqinDxeProbeDxe/LiuqinDxeProbeDxe.inf
-  SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
 # BISECT-OFF LiuqinDispccDxe
 # BISECT-OFF LiuqinConsoleDxe
 !if $(LIUQIN_USB_DEVICE) == 1

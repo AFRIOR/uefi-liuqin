@@ -1,6 +1,15 @@
 // Generated from this unit's vendor UEFI image by import-liuqin-uefi.py.
 
   INF MdeModulePkg/Core/Dxe/DxeMain.inf
+
+  # liuqin: the Mu console chain plus a GOP over the ABL splash framebuffer.
+  # The vendor console drivers are prebuilt against the vendor DisplayDxe and expect
+  # its GOP; these Mu drivers work with SimpleFbDxe instead.
+  INF MdeModulePkg/Universal/Console/ConPlatformDxe/ConPlatformDxe.inf
+  INF MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitterDxe.inf
+  INF MdeModulePkg/Universal/Console/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
+  INF SiliciumPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
+
   INF MdeModulePkg/Universal/PCD/Dxe/Pcd.inf
   INF MdeModulePkg/Universal/ReportStatusCodeRouter/RuntimeDxe/ReportStatusCodeRouterRuntimeDxe.inf
   INF MdeModulePkg/Universal/StatusCodeHandler/RuntimeDxe/StatusCodeHandlerRuntimeDxe.inf
@@ -58,9 +67,9 @@
   INF Binaries/liuqin/Modules/MiTokenDxe/MiTokenDxe.inf
   INF Binaries/liuqin/Modules/SimpleTextInOutSerial/SimpleTextInOutSerial.inf
   INF Binaries/liuqin/Modules/PrintDxe/PrintDxe.inf
-  INF Binaries/liuqin/Modules/ConPlatformDxe/ConPlatformDxe.inf
-  INF Binaries/liuqin/Modules/ConSplitterDxe/ConSplitterDxe.inf
-  INF Binaries/liuqin/Modules/GraphicsConsoleDxe/GraphicsConsoleDxe.inf
+# replaced by the Mu console chain below: ConPlatformDxe
+# replaced by the Mu console chain below: ConSplitterDxe
+# replaced by the Mu console chain below: GraphicsConsoleDxe
   INF Binaries/liuqin/Modules/CPRDxe/CPRDxe.inf
   INF Binaries/liuqin/Modules/GpiDxe/GpiDxe.inf
   INF Binaries/liuqin/Modules/SPI/SPI.inf
