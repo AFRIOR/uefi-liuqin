@@ -354,7 +354,12 @@ LiuqinConsoleEntry (
   EFI_STATUS  Status;
   EFI_HANDLE  Handle = NULL;
 
+  //
+  // Draw before anything else: if this text never appears the driver did not run at all,
+  // which is a different problem from the protocol install failing below.
+  //
   ConOutReset (&mConOut, FALSE);
+  ConOutOutputString (&mConOut, L"LIUQIN CONSOLE ENTERED\n");
 
   Status = gBS->CreateEvent (EVT_NOTIFY_WAIT, TPL_NOTIFY, (EFI_EVENT_NOTIFY)ConInReset, NULL, &mConIn.WaitForKey);
   if (EFI_ERROR (Status)) {
@@ -368,7 +373,7 @@ LiuqinConsoleEntry (
                   NULL
                   );
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "LiuqinConsole: install failed %r\n", Status));
+    ConOutOutputString (&mConOut, L"INSTALL FAILED\n");
     return Status;
   }
 
@@ -378,7 +383,7 @@ LiuqinConsoleEntry (
   mConOutMode.CursorColumn = 0;
   mConOutMode.CursorRow    = 0;
 
-  ConOutOutputString (&mConOut, L"LIUQIN UEFI CONSOLE\n");
+  ConOutOutputString (&mConOut, L"LIUQIN UEFI CONSOLE READY\n");
 
   DEBUG ((DEBUG_INFO, "LiuqinConsole: installed\n"));
   return EFI_SUCCESS;
