@@ -8,14 +8,8 @@
 
 [Sources]
   MemoryMapLib.c
-  LiuqinMemoryMap.h
 
 [Packages]
   ArmPkg/ArmPkg.dec
   MdePkg/MdePkg.dec
   SiliciumPkg/SiliciumPkg.dec
-
-[LibraryClasses]
-  BaseLib
-  BaseMemoryLib
-  FdtLib
