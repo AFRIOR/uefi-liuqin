@@ -189,8 +189,11 @@ jobs:
           else
             echo "全量构建：没有 Build/ 缓存"
           fi
+          # stuart_update 会遍历 .gitmodules 里所有子模块；Binaries 在本仓库是空 gitlink，
+          # 拉不到内容会直接失败。外部依赖（Mu-Basetools/nasm/iasl）已经由 ext-dep 缓存
+          # 提供，所以这次不需要 -u。
           python3 build_uefi.py -d "${{ inputs.device || 'liuqin' }}" \
-                                -r "${{ inputs.release || 'RELEASE' }}" -u
+                                -r "${{ inputs.release || 'RELEASE' }}"
           ls -l Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/*.fd
 
       - name: firmware volume
