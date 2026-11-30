@@ -82,6 +82,14 @@ jobs:
           git -C UniXNU submodule update --init --depth 1 drivers/DarwinBoot
           ls UniXNU/drivers/DarwinBoot/DarwinBootPkg/Driver/DarwinBoot.inf >/dev/null && echo "DarwinBootPkg OK"
 
+      # liuqin: paint bands from the UniXNU application so the panel shows whether BDS
+      # launched it (there is no GOP on this board yet).
+      - name: patch UniXNU
+        run: |
+          cd UniXNU
+          git apply ../uefi-liuqin/Resources/MuPatches/LiuqinAppMark.patch
+          echo "UniXNU patched"
+
       - name: checkout liuqin binaries
         uses: actions/checkout@v4
         with:

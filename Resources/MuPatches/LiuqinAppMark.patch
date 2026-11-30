@@ -1,0 +1,52 @@
+diff --git a/package/UniXNUPkg/Application/UniXNU/UniXNU.c b/package/UniXNUPkg/Application/UniXNU/UniXNU.c
+index 09dc570..f836c97 100644
+--- a/package/UniXNUPkg/Application/UniXNU/UniXNU.c
++++ b/package/UniXNUPkg/Application/UniXNU/UniXNU.c
+@@ -17,6 +17,31 @@
+ //
+ STATIC CONST CHAR16  mFirmwareMarker[] = L"unixnu:firmware";
+ 
++
++//
++// liuqin bring-up: paint a band into the scan-out buffer so the panel shows whether BDS
++// actually launched this application. There is no GOP on this board yet, so the normal
++// console is silent.
++//
++STATIC
++VOID
++LiuqinMark (
++  IN UINTN   Row,
++  IN UINT32  Color
++  )
++{
++  volatile UINT32  *Fb;
++  UINTN            X;
++  UINTN            Y;
++
++  Fb = (volatile UINT32 *)(UINTN)0xB8000000ULL;
++  for (Y = Row; Y < Row + 50; Y++) {
++    for (X = 0; X < 1800; X++) {
++      Fb[(Y * 1800) + X] = Color;
++    }
++  }
++}
++
+ EFI_STATUS
+ EFIAPI
+ UniXNUApplicationEntry (
+@@ -24,6 +49,7 @@ UniXNUApplicationEntry (
+   IN EFI_SYSTEM_TABLE  *SystemTable
+   )
+ {
++  LiuqinMark (1900, 0xFFFFFF00);   /* liuqin: UniXNU app entered */
+   EFI_LOADED_IMAGE_PROTOCOL  *Loaded;
+   UNIXNU_HOST             Host;
+   EFI_STATUS                 Status;
+@@ -37,6 +63,7 @@ UniXNUApplicationEntry (
+   }
+ 
+   Status = UniXNURun (ImageHandle, Host);
++  LiuqinMark (1950, 0xFFFF00FF);   /* liuqin: UniXNURun returned */
+ 
+   //
+   // "Return to firmware" from a firmware boot option: report failure so BDS
