@@ -1,0 +1,2512 @@
+diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
+index 3c20568..c5b2e95 100644
+--- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
++++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
+@@ -1,988 +1,1519 @@
+-/** @file
+-  DXE Core Main Entry Point
+-
+-Copyright (c) 2006 - 2022, Intel Corporation. All rights reserved.<BR>
+-SPDX-License-Identifier: BSD-2-Clause-Patent
+-
+-**/
+-
+-#include "DxeMain.h"
+-
+-//
+-// DXE Core Global Variables for Protocols from PEI
+-//
+-EFI_HANDLE  mDecompressHandle = NULL;
+-
+-//
+-// DXE Core globals for Architecture Protocols
+-//
+-EFI_SECURITY_ARCH_PROTOCOL        *gSecurity      = NULL;
+-EFI_SECURITY2_ARCH_PROTOCOL       *gSecurity2     = NULL;
+-EFI_CPU_ARCH_PROTOCOL             *gCpu           = NULL;
+-EFI_METRONOME_ARCH_PROTOCOL       *gMetronome     = NULL;
+-EFI_TIMER_ARCH_PROTOCOL           *gTimer         = NULL;
+-EFI_BDS_ARCH_PROTOCOL             *gBds           = NULL;
+-EFI_WATCHDOG_TIMER_ARCH_PROTOCOL  *gWatchdogTimer = NULL;
+-
+-//
+-// DXE Core globals for optional protocol dependencies
+-//
+-EFI_SMM_BASE2_PROTOCOL  *gSmmBase2 = NULL;
+-
+-//
+-// DXE Core Global used to update core loaded image protocol handle
+-//
+-EFI_GUID                   *gDxeCoreFileName;
+-EFI_LOADED_IMAGE_PROTOCOL  *gDxeCoreLoadedImage;
+-
+-//
+-// DXE Core Module Variables
+-//
+-EFI_BOOT_SERVICES  mBootServices = {
+-  {
+-    EFI_BOOT_SERVICES_SIGNATURE,                                                          // Signature
+-    EFI_BOOT_SERVICES_REVISION,                                                           // Revision
+-    sizeof (EFI_BOOT_SERVICES),                                                           // HeaderSize
+-    0,                                                                                    // CRC32
+-    0                                                                                     // Reserved
+-  },
+-  (EFI_RAISE_TPL)CoreRaiseTpl,                                                            // RaiseTPL
+-  (EFI_RESTORE_TPL)CoreRestoreTpl,                                                        // RestoreTPL
+-  (EFI_ALLOCATE_PAGES)CoreAllocatePages,                                                  // AllocatePages
+-  (EFI_FREE_PAGES)CoreFreePages,                                                          // FreePages
+-  (EFI_GET_MEMORY_MAP)CoreGetMemoryMap,                                                   // GetMemoryMap
+-  (EFI_ALLOCATE_POOL)CoreAllocatePool,                                                    // AllocatePool
+-  (EFI_FREE_POOL)CoreFreePool,                                                            // FreePool
+-  (EFI_CREATE_EVENT)CoreCreateEvent,                                                      // CreateEvent
+-  (EFI_SET_TIMER)CoreSetTimer,                                                            // SetTimer
+-  (EFI_WAIT_FOR_EVENT)CoreWaitForEvent,                                                   // WaitForEvent
+-  (EFI_SIGNAL_EVENT)CoreSignalEvent,                                                      // SignalEvent
+-  (EFI_CLOSE_EVENT)CoreCloseEvent,                                                        // CloseEvent
+-  (EFI_CHECK_EVENT)CoreCheckEvent,                                                        // CheckEvent
+-  (EFI_INSTALL_PROTOCOL_INTERFACE)CoreInstallProtocolInterface,                           // InstallProtocolInterface
+-  (EFI_REINSTALL_PROTOCOL_INTERFACE)CoreReinstallProtocolInterface,                       // ReinstallProtocolInterface
+-  (EFI_UNINSTALL_PROTOCOL_INTERFACE)CoreUninstallProtocolInterface,                       // UninstallProtocolInterface
+-  (EFI_HANDLE_PROTOCOL)CoreHandleProtocol,                                                // HandleProtocol
+-  (VOID *)NULL,                                                                           // Reserved
+-  (EFI_REGISTER_PROTOCOL_NOTIFY)CoreRegisterProtocolNotify,                               // RegisterProtocolNotify
+-  (EFI_LOCATE_HANDLE)CoreLocateHandle,                                                    // LocateHandle
+-  (EFI_LOCATE_DEVICE_PATH)CoreLocateDevicePath,                                           // LocateDevicePath
+-  (EFI_INSTALL_CONFIGURATION_TABLE)CoreInstallConfigurationTable,                         // InstallConfigurationTable
+-  (EFI_IMAGE_LOAD)CoreLoadImage,                                                          // LoadImage
+-  (EFI_IMAGE_START)CoreStartImage,                                                        // StartImage
+-  (EFI_EXIT)CoreExit,                                                                     // Exit
+-  (EFI_IMAGE_UNLOAD)CoreUnloadImage,                                                      // UnloadImage
+-  (EFI_EXIT_BOOT_SERVICES)CoreExitBootServices,                                           // ExitBootServices
+-  (EFI_GET_NEXT_MONOTONIC_COUNT)CoreEfiNotAvailableYetArg1,                               // GetNextMonotonicCount
+-  (EFI_STALL)CoreStall,                                                                   // Stall
+-  (EFI_SET_WATCHDOG_TIMER)CoreSetWatchdogTimer,                                           // SetWatchdogTimer
+-  (EFI_CONNECT_CONTROLLER)CoreConnectController,                                          // ConnectController
+-  (EFI_DISCONNECT_CONTROLLER)CoreDisconnectController,                                    // DisconnectController
+-  (EFI_OPEN_PROTOCOL)CoreOpenProtocol,                                                    // OpenProtocol
+-  (EFI_CLOSE_PROTOCOL)CoreCloseProtocol,                                                  // CloseProtocol
+-  (EFI_OPEN_PROTOCOL_INFORMATION)CoreOpenProtocolInformation,                             // OpenProtocolInformation
+-  (EFI_PROTOCOLS_PER_HANDLE)CoreProtocolsPerHandle,                                       // ProtocolsPerHandle
+-  (EFI_LOCATE_HANDLE_BUFFER)CoreLocateHandleBuffer,                                       // LocateHandleBuffer
+-  (EFI_LOCATE_PROTOCOL)CoreLocateProtocol,                                                // LocateProtocol
+-  (EFI_INSTALL_MULTIPLE_PROTOCOL_INTERFACES)CoreInstallMultipleProtocolInterfaces,        // InstallMultipleProtocolInterfaces
+-  (EFI_UNINSTALL_MULTIPLE_PROTOCOL_INTERFACES)CoreUninstallMultipleProtocolInterfaces,    // UninstallMultipleProtocolInterfaces
+-  (EFI_CALCULATE_CRC32)CoreEfiNotAvailableYetArg3,                                        // CalculateCrc32
+-  (EFI_COPY_MEM)CopyMem,                                                                  // CopyMem
+-  (EFI_SET_MEM)SetMem,                                                                    // SetMem
+-  (EFI_CREATE_EVENT_EX)CoreCreateEventEx                                                  // CreateEventEx
+-};
+-
+-EFI_DXE_SERVICES  mDxeServices = {
+-  {
+-    DXE_SERVICES_SIGNATURE,                                           // Signature
+-    DXE_SERVICES_REVISION,                                            // Revision
+-    sizeof (DXE_SERVICES),                                            // HeaderSize
+-    0,                                                                // CRC32
+-    0                                                                 // Reserved
+-  },
+-  (EFI_ADD_MEMORY_SPACE)CoreAddMemorySpace,                               // AddMemorySpace
+-  (EFI_ALLOCATE_MEMORY_SPACE)CoreAllocateMemorySpace,                     // AllocateMemorySpace
+-  (EFI_FREE_MEMORY_SPACE)CoreFreeMemorySpace,                             // FreeMemorySpace
+-  (EFI_REMOVE_MEMORY_SPACE)CoreRemoveMemorySpace,                         // RemoveMemorySpace
+-  (EFI_GET_MEMORY_SPACE_DESCRIPTOR)CoreGetMemorySpaceDescriptor,          // GetMemorySpaceDescriptor
+-  (EFI_SET_MEMORY_SPACE_ATTRIBUTES)CoreSetMemorySpaceAttributes,          // SetMemorySpaceAttributes
+-  (EFI_GET_MEMORY_SPACE_MAP)CoreGetMemorySpaceMap,                        // GetMemorySpaceMap
+-  (EFI_ADD_IO_SPACE)CoreAddIoSpace,                                       // AddIoSpace
+-  (EFI_ALLOCATE_IO_SPACE)CoreAllocateIoSpace,                             // AllocateIoSpace
+-  (EFI_FREE_IO_SPACE)CoreFreeIoSpace,                                     // FreeIoSpace
+-  (EFI_REMOVE_IO_SPACE)CoreRemoveIoSpace,                                 // RemoveIoSpace
+-  (EFI_GET_IO_SPACE_DESCRIPTOR)CoreGetIoSpaceDescriptor,                  // GetIoSpaceDescriptor
+-  (EFI_GET_IO_SPACE_MAP)CoreGetIoSpaceMap,                                // GetIoSpaceMap
+-  (EFI_DISPATCH)CoreDispatcher,                                           // Dispatch
+-  (EFI_SCHEDULE)CoreSchedule,                                             // Schedule
+-  (EFI_TRUST)CoreTrust,                                                   // Trust
+-  (EFI_PROCESS_FIRMWARE_VOLUME)CoreProcessFirmwareVolume,                 // ProcessFirmwareVolume
+-  (EFI_SET_MEMORY_SPACE_CAPABILITIES)CoreSetMemorySpaceCapabilities,      // SetMemorySpaceCapabilities
+-};
+-
+-EFI_SYSTEM_TABLE  mEfiSystemTableTemplate = {
+-  {
+-    EFI_SYSTEM_TABLE_SIGNATURE,                                           // Signature
+-    EFI_SYSTEM_TABLE_REVISION,                                            // Revision
+-    sizeof (EFI_SYSTEM_TABLE),                                            // HeaderSize
+-    0,                                                                    // CRC32
+-    0                                                                     // Reserved
+-  },
+-  NULL,                                                                   // FirmwareVendor
+-  0,                                                                      // FirmwareRevision
+-  NULL,                                                                   // ConsoleInHandle
+-  NULL,                                                                   // ConIn
+-  NULL,                                                                   // ConsoleOutHandle
+-  NULL,                                                                   // ConOut
+-  NULL,                                                                   // StandardErrorHandle
+-  NULL,                                                                   // StdErr
+-  NULL,                                                                   // RuntimeServices
+-  &mBootServices,                                                         // BootServices
+-  0,                                                                      // NumberOfConfigurationTableEntries
+-  NULL                                                                    // ConfigurationTable
+-};
+-
+-EFI_RUNTIME_SERVICES  mEfiRuntimeServicesTableTemplate = {
+-  {
+-    EFI_RUNTIME_SERVICES_SIGNATURE,                               // Signature
+-    EFI_RUNTIME_SERVICES_REVISION,                                // Revision
+-    sizeof (EFI_RUNTIME_SERVICES),                                // HeaderSize
+-    0,                                                            // CRC32
+-    0                                                             // Reserved
+-  },
+-  (EFI_GET_TIME)CoreEfiNotAvailableYetArg2,                       // GetTime
+-  (EFI_SET_TIME)CoreEfiNotAvailableYetArg1,                       // SetTime
+-  (EFI_GET_WAKEUP_TIME)CoreEfiNotAvailableYetArg3,                // GetWakeupTime
+-  (EFI_SET_WAKEUP_TIME)CoreEfiNotAvailableYetArg2,                // SetWakeupTime
+-  (EFI_SET_VIRTUAL_ADDRESS_MAP)CoreEfiNotAvailableYetArg4,        // SetVirtualAddressMap
+-  (EFI_CONVERT_POINTER)CoreEfiNotAvailableYetArg2,                // ConvertPointer
+-  (EFI_GET_VARIABLE)CoreEfiNotAvailableYetArg5,                   // GetVariable
+-  (EFI_GET_NEXT_VARIABLE_NAME)CoreEfiNotAvailableYetArg3,         // GetNextVariableName
+-  (EFI_SET_VARIABLE)CoreEfiNotAvailableYetArg5,                   // SetVariable
+-  (EFI_GET_NEXT_HIGH_MONO_COUNT)CoreEfiNotAvailableYetArg1,       // GetNextHighMonotonicCount
+-  (EFI_RESET_SYSTEM)CoreEfiNotAvailableYetArg4,                   // ResetSystem
+-  (EFI_UPDATE_CAPSULE)CoreEfiNotAvailableYetArg3,                 // UpdateCapsule
+-  (EFI_QUERY_CAPSULE_CAPABILITIES)CoreEfiNotAvailableYetArg4,     // QueryCapsuleCapabilities
+-  (EFI_QUERY_VARIABLE_INFO)CoreEfiNotAvailableYetArg4             // QueryVariableInfo
+-};
+-
+-EFI_RUNTIME_ARCH_PROTOCOL  gRuntimeTemplate = {
+-  INITIALIZE_LIST_HEAD_VARIABLE (gRuntimeTemplate.ImageHead),
+-  INITIALIZE_LIST_HEAD_VARIABLE (gRuntimeTemplate.EventHead),
+-
+-  //
+-  // Make sure Size != sizeof (EFI_MEMORY_DESCRIPTOR). This will
+-  // prevent people from having pointer math bugs in their code.
+-  // now you have to use *DescriptorSize to make things work.
+-  //
+-  sizeof (EFI_MEMORY_DESCRIPTOR) + sizeof (UINT64) - (sizeof (EFI_MEMORY_DESCRIPTOR) % sizeof (UINT64)),
+-  EFI_MEMORY_DESCRIPTOR_VERSION,
+-  0,
+-  NULL,
+-  NULL,
+-  FALSE,
+-  FALSE
+-};
+-
+-EFI_RUNTIME_ARCH_PROTOCOL  *gRuntime = &gRuntimeTemplate;
+-
+-//
+-// DXE Core Global Variables for the EFI System Table, Boot Services Table,
+-// DXE Services Table, and Runtime Services Table
+-//
+-EFI_DXE_SERVICES  *gDxeCoreDS = &mDxeServices;
+-EFI_SYSTEM_TABLE  *gDxeCoreST = NULL;
+-
+-//
+-// For debug initialize gDxeCoreRT to template. gDxeCoreRT must be allocated from RT memory
+-//  but gDxeCoreRT is used for ASSERT () and DEBUG () type macros so lets give it
+-//  a value that will not cause debug infrastructure to crash early on.
+-//
+-EFI_RUNTIME_SERVICES  *gDxeCoreRT         = &mEfiRuntimeServicesTableTemplate;
+-EFI_HANDLE            gDxeCoreImageHandle = NULL;
+-
+-BOOLEAN  gMemoryMapTerminated = FALSE;
+-
+-static BOOLEAN  mExitBootServicesCalled = FALSE;
+-
+-//
+-// EFI Decompress Protocol
+-//
+-EFI_DECOMPRESS_PROTOCOL  gEfiDecompress = {
+-  DxeMainUefiDecompressGetInfo,
+-  DxeMainUefiDecompress
+-};
+-
+-//
+-// For Loading modules at fixed address feature, the configuration table is to cache the top address below which to load
+-// Runtime code&boot time code
+-//
+-GLOBAL_REMOVE_IF_UNREFERENCED EFI_LOAD_FIXED_ADDRESS_CONFIGURATION_TABLE  gLoadModuleAtFixAddressConfigurationTable = { 0, 0 };
+-
+-// Main entry point to the DXE Core
+-//
+-
+-/**
+-  Main entry point to DXE Core.
+-
+-  @param  HobStart               Pointer to the beginning of the HOB List from PEI.
+-
+-  @return This function should never return.
+-
+-**/
+-VOID
+-EFIAPI
+-DxeMain (
+-  IN  VOID  *HobStart
+-  )
+-{
+-  EFI_STATUS                    Status;
+-  EFI_PHYSICAL_ADDRESS          MemoryBaseAddress;
+-  UINT64                        MemoryLength;
+-  PE_COFF_LOADER_IMAGE_CONTEXT  ImageContext;
+-  UINTN                         Index;
+-  EFI_HOB_GUID_TYPE             *GuidHob;
+-  EFI_VECTOR_HANDOFF_INFO       *VectorInfoList;
+-  EFI_VECTOR_HANDOFF_INFO       *VectorInfo;
+-  VOID                          *EntryPoint;
+-
+-  //
+-  // Setup the default exception handlers
+-  //
+-  VectorInfoList = NULL;
+-  GuidHob        = GetNextGuidHob (&gEfiVectorHandoffInfoPpiGuid, HobStart);
+-  if (GuidHob != NULL) {
+-    VectorInfoList = (EFI_VECTOR_HANDOFF_INFO *)(GET_GUID_HOB_DATA (GuidHob));
+-  }
+-
+-  Status = InitializeCpuExceptionHandlers (VectorInfoList);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Setup Exception Stack
+-  //
+-  Status = InitializeSeparateExceptionStacks (NULL, NULL);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Initialize Debug Agent to support source level debug in DXE phase
+-  //
+-  InitializeDebugAgent (DEBUG_AGENT_INIT_DXE_CORE, HobStart, NULL);
+-
+-  //
+-  // Initialize Memory Services
+-  //
+-  CoreInitializeMemoryServices (&HobStart, &MemoryBaseAddress, &MemoryLength);
+-
+-  MemoryProfileInit (HobStart);
+-
+-  //
+-  // Start the Handle Services.
+-  //
+-  Status = CoreInitializeHandleServices ();
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Start the Image Services.
+-  //
+-  Status = CoreInitializeImageServices (HobStart);
+-  // MU_CHANGE START Assert Status but omit EFI_NOT_READY as it just implies gCPU is not yet installed
+-  if (Status != EFI_NOT_READY) {
+-    ASSERT_EFI_ERROR (Status);
+-  }
+-
+-  //
+-  // Initialize the Global Coherency Domain Services
+-  //
+-  Status = CoreInitializeGcdServices (&HobStart, MemoryBaseAddress, MemoryLength);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Allocate the EFI System Table and EFI Runtime Service Table from EfiRuntimeServicesData
+-  // Use the templates to initialize the contents of the EFI System Table and EFI Runtime Services Table
+-  //
+-  gDxeCoreST = AllocateRuntimeCopyPool (sizeof (EFI_SYSTEM_TABLE), &mEfiSystemTableTemplate);
+-  ASSERT (gDxeCoreST != NULL);
+-
+-  gDxeCoreRT = AllocateRuntimeCopyPool (sizeof (EFI_RUNTIME_SERVICES), &mEfiRuntimeServicesTableTemplate);
+-  ASSERT (gDxeCoreRT != NULL);
+-
+-  gDxeCoreST->RuntimeServices = gDxeCoreRT;
+-
+-  //
+-  // Update DXE Core Loaded Image Protocol with allocated UEFI System Table
+-  //
+-  gDxeCoreLoadedImage->SystemTable = gDxeCoreST;
+-
+-  //
+-  // Call constructor for all libraries
+-  //
+-  ProcessLibraryConstructorList (gDxeCoreImageHandle, gDxeCoreST);
+-  PERF_CROSSMODULE_END ("PEI");
+-  PERF_CROSSMODULE_BEGIN ("DXE");
+-
+-  //
+-  // Log MemoryBaseAddress and MemoryLength again (from
+-  // CoreInitializeMemoryServices()), now that library constructors have
+-  // executed.
+-  //
+-  DEBUG ((
+-    DEBUG_INFO,
+-    "%a: MemoryBaseAddress=0x%Lx MemoryLength=0x%Lx\n",
+-    __func__,
+-    MemoryBaseAddress,
+-    MemoryLength
+-    ));
+-
+-  //
+-  // Report DXE Core image information to the PE/COFF Extra Action Library
+-  //
+-  ZeroMem (&ImageContext, sizeof (ImageContext));
+-  ImageContext.ImageAddress  = (EFI_PHYSICAL_ADDRESS)(UINTN)gDxeCoreLoadedImage->ImageBase;
+-  ImageContext.PdbPointer    = PeCoffLoaderGetPdbPointer ((VOID *)(UINTN)ImageContext.ImageAddress);
+-  ImageContext.SizeOfHeaders = PeCoffGetSizeOfHeaders ((VOID *)(UINTN)ImageContext.ImageAddress);
+-  Status                     = PeCoffLoaderGetEntryPoint ((VOID *)(UINTN)ImageContext.ImageAddress, &EntryPoint);
+-  if (Status == EFI_SUCCESS) {
+-    ImageContext.EntryPoint = (EFI_PHYSICAL_ADDRESS)(UINTN)EntryPoint;
+-  }
+-
+-  ImageContext.Handle    = (VOID *)(UINTN)gDxeCoreLoadedImage->ImageBase;
+-  ImageContext.ImageRead = PeCoffLoaderImageReadFromMemory;
+-  PeCoffLoaderRelocateImageExtraAction (&ImageContext);
+-
+-  //
+-  // Install the DXE Services Table into the EFI System Tables's Configuration Table
+-  //
+-  Status = CoreInstallConfigurationTable (&gEfiDxeServicesTableGuid, gDxeCoreDS);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Install the HOB List into the EFI System Tables's Configuration Table
+-  //
+-  Status = CoreInstallConfigurationTable (&gEfiHobListGuid, HobStart);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Install Memory Type Information Table into the EFI System Tables's Configuration Table
+-  //
+-  Status = CoreInstallConfigurationTable (&gEfiMemoryTypeInformationGuid, &gMemoryTypeInformation);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // If Loading modules At fixed address feature is enabled, install Load moduels at fixed address
+-  // Configuration Table so that user could easily to retrieve the top address to load Dxe and PEI
+-  // Code and Tseg base to load SMM driver.
+-  //
+-  if (PcdGet64 (PcdLoadModuleAtFixAddressEnable) != 0) {
+-    Status = CoreInstallConfigurationTable (&gLoadFixedAddressConfigurationTableGuid, &gLoadModuleAtFixAddressConfigurationTable);
+-    ASSERT_EFI_ERROR (Status);
+-  }
+-
+-  //
+-  // Report Status Code here for DXE_ENTRY_POINT once it is available
+-  //
+-  REPORT_STATUS_CODE (
+-    EFI_PROGRESS_CODE,
+-    (EFI_SOFTWARE_DXE_CORE | EFI_SW_DXE_CORE_PC_ENTRY_POINT)
+-    );
+-
+-  //
+-  // Create the aligned system table pointer structure that is used by external
+-  // debuggers to locate the system table...  Also, install debug image info
+-  // configuration table.
+-  //
+-  CoreInitializeDebugImageInfoTable ();
+-  CoreNewDebugImageInfoEntry (
+-    EFI_DEBUG_IMAGE_INFO_TYPE_NORMAL,
+-    gDxeCoreLoadedImage,
+-    gDxeCoreImageHandle
+-    );
+-
+-  DEBUG ((DEBUG_INFO | DEBUG_LOAD, "HOBLIST address in DXE = 0x%p\n", HobStart));
+-
+-  DEBUG_CODE_BEGIN ();
+-  EFI_PEI_HOB_POINTERS  Hob;
+-
+-  for (Hob.Raw = HobStart; !END_OF_HOB_LIST (Hob); Hob.Raw = GET_NEXT_HOB (Hob)) {
+-    if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_MEMORY_ALLOCATION) {
+-      DEBUG ((
+-        DEBUG_INFO | DEBUG_LOAD,
+-        "Memory Allocation 0x%08x 0x%0lx - 0x%0lx\n", \
+-        Hob.MemoryAllocation->AllocDescriptor.MemoryType,                      \
+-        Hob.MemoryAllocation->AllocDescriptor.MemoryBaseAddress,               \
+-        Hob.MemoryAllocation->AllocDescriptor.MemoryBaseAddress + Hob.MemoryAllocation->AllocDescriptor.MemoryLength - 1
+-        ));
+-    }
+-  }
+-
+-  for (Hob.Raw = HobStart; !END_OF_HOB_LIST (Hob); Hob.Raw = GET_NEXT_HOB (Hob)) {
+-    if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_FV) {
+-      DEBUG ((
+-        DEBUG_INFO | DEBUG_LOAD,
+-        "FV Hob            0x%0lx - 0x%0lx\n",
+-        Hob.FirmwareVolume->BaseAddress,
+-        Hob.FirmwareVolume->BaseAddress + Hob.FirmwareVolume->Length - 1
+-        ));
+-    } else if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_FV2) {
+-      DEBUG ((
+-        DEBUG_INFO | DEBUG_LOAD,
+-        "FV2 Hob           0x%0lx - 0x%0lx\n",
+-        Hob.FirmwareVolume2->BaseAddress,
+-        Hob.FirmwareVolume2->BaseAddress + Hob.FirmwareVolume2->Length - 1
+-        ));
+-      DEBUG ((
+-        DEBUG_INFO | DEBUG_LOAD,
+-        "                  %g - %g\n",
+-        &Hob.FirmwareVolume2->FvName,
+-        &Hob.FirmwareVolume2->FileName
+-        ));
+-    } else if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_FV3) {
+-      DEBUG ((
+-        DEBUG_INFO | DEBUG_LOAD,
+-        "FV3 Hob           0x%0lx - 0x%0lx - 0x%x - 0x%x\n",
+-        Hob.FirmwareVolume3->BaseAddress,
+-        Hob.FirmwareVolume3->BaseAddress + Hob.FirmwareVolume3->Length - 1,
+-        Hob.FirmwareVolume3->AuthenticationStatus,
+-        Hob.FirmwareVolume3->ExtractedFv
+-        ));
+-      if (Hob.FirmwareVolume3->ExtractedFv) {
+-        DEBUG ((
+-          DEBUG_INFO | DEBUG_LOAD,
+-          "                  %g - %g\n",
+-          &Hob.FirmwareVolume3->FvName,
+-          &Hob.FirmwareVolume3->FileName
+-          ));
+-      }
+-    }
+-  }
+-
+-  DEBUG_CODE_END ();
+-
+-  //
+-  // Initialize the Event Services
+-  //
+-  Status = CoreInitializeEventServices ();
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Give the debug agent a chance to initialize with events.
+-  //
+-  InitializeDebugAgent (DEBUG_AGENT_INIT_DXE_CORE_LATE, HobStart, NULL);
+-
+-  MemoryProfileInstallProtocol ();
+-
+-  CoreInitializeMemoryAttributesTable ();
+-  CoreInitializeMemoryProtection ();
+-
+-  //
+-  // Get persisted vector hand-off info from GUIDeed HOB again due to HobStart may be updated,
+-  // and install configuration table
+-  //
+-  GuidHob = GetNextGuidHob (&gEfiVectorHandoffInfoPpiGuid, HobStart);
+-  if (GuidHob != NULL) {
+-    VectorInfoList = (EFI_VECTOR_HANDOFF_INFO *)(GET_GUID_HOB_DATA (GuidHob));
+-    VectorInfo     = VectorInfoList;
+-    Index          = 1;
+-    while (VectorInfo->Attribute != EFI_VECTOR_HANDOFF_LAST_ENTRY) {
+-      VectorInfo++;
+-      Index++;
+-    }
+-
+-    VectorInfo = AllocateCopyPool (sizeof (EFI_VECTOR_HANDOFF_INFO) * Index, (VOID *)VectorInfoList);
+-    ASSERT (VectorInfo != NULL);
+-    Status = CoreInstallConfigurationTable (&gEfiVectorHandoffTableGuid, (VOID *)VectorInfo);
+-    ASSERT_EFI_ERROR (Status);
+-  }
+-
+-  //
+-  // Get the Protocols that were passed in from PEI to DXE through GUIDed HOBs
+-  //
+-  // These Protocols are not architectural. This implementation is sharing code between
+-  // PEI and DXE in order to save FLASH space. These Protocols could also be implemented
+-  // as part of the DXE Core. However, that would also require the DXE Core to be ported
+-  // each time a different CPU is used, a different Decompression algorithm is used, or a
+-  // different Image type is used. By placing these Protocols in PEI, the DXE Core remains
+-  // generic, and only PEI and the Arch Protocols need to be ported from Platform to Platform,
+-  // and from CPU to CPU.
+-  //
+-
+-  //
+-  // Publish the EFI, Tiano, and Custom Decompress protocols for use by other DXE components
+-  //
+-  Status = CoreInstallMultipleProtocolInterfaces (
+-             &mDecompressHandle,
+-             &gEfiDecompressProtocolGuid,
+-             &gEfiDecompress,
+-             NULL
+-             );
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Register for the GUIDs of the Architectural Protocols, so the rest of the
+-  // EFI Boot Services and EFI Runtime Services tables can be filled in.
+-  // Also register for the GUIDs of optional protocols.
+-  //
+-  CoreNotifyOnProtocolInstallation ();
+-
+-  //
+-  // Produce Firmware Volume Protocols, one for each FV in the HOB list.
+-  //
+-  Status = FwVolBlockDriverInit (gDxeCoreImageHandle, gDxeCoreST);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  Status = FwVolDriverInit (gDxeCoreImageHandle, gDxeCoreST);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Produce the Section Extraction Protocol
+-  //
+-  Status = InitializeSectionExtraction (gDxeCoreImageHandle, gDxeCoreST);
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Initialize the DXE Dispatcher
+-  //
+-  CoreInitializeDispatcher ();
+-
+-  //
+-  // Invoke the DXE Dispatcher
+-  //
+-  CoreDispatcher ();
+-
+-  //
+-  // Display Architectural protocols that were not loaded if this is DEBUG build
+-  //
+-  DEBUG_CODE_BEGIN ();
+-  CoreDisplayMissingArchProtocols ();
+-  DEBUG_CODE_END ();
+-
+-  //
+-  // Display any drivers that were not dispatched because dependency expression
+-  // evaluated to false if this is a debug build
+-  //
+-  DEBUG_CODE_BEGIN ();
+-  CoreDisplayDiscoveredNotDispatched ();
+-  DEBUG_CODE_END ();
+-
+-  //
+-  // Assert if the Architectural Protocols are not present.
+-  //
+-  Status = CoreAllEfiServicesAvailable ();
+-  if (EFI_ERROR (Status)) {
+-    //
+-    // Report Status code that some Architectural Protocols are not present.
+-    //
+-    REPORT_STATUS_CODE (
+-      EFI_ERROR_CODE | EFI_ERROR_MAJOR,
+-      (EFI_SOFTWARE_DXE_CORE | EFI_SW_DXE_CORE_EC_NO_ARCH)
+-      );
+-  }
+-
+-  ASSERT_EFI_ERROR (Status);
+-
+-  //
+-  // Report Status code before transfer control to BDS
+-  //
+-  REPORT_STATUS_CODE (
+-    EFI_PROGRESS_CODE,
+-    (EFI_SOFTWARE_DXE_CORE | EFI_SW_DXE_CORE_PC_HANDOFF_TO_NEXT)
+-    );
+-
+-  //
+-  // Transfer control to the BDS Architectural Protocol
+-  //
+-  gBds->Entry (gBds);
+-
+-  //
+-  // BDS should never return
+-  //
+-  ASSERT (FALSE);
+-  CpuDeadLoop ();
+-
+-  UNREACHABLE ();
+-}
+-
+-/**
+-  Place holder function until all the Boot Services and Runtime Services are
+-  available.
+-
+-  @param  Arg1                   Undefined
+-
+-  @return EFI_NOT_AVAILABLE_YET
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-CoreEfiNotAvailableYetArg1 (
+-  UINTN  Arg1
+-  )
+-{
+-  //
+-  // This function should never be executed.  If it does, then the architectural protocols
+-  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
+-  // DXE Core and all the Architectural Protocols are complete.
+-  //
+-
+-  return EFI_NOT_AVAILABLE_YET;
+-}
+-
+-/**
+-  Place holder function until all the Boot Services and Runtime Services are available.
+-
+-  @param  Arg1                   Undefined
+-  @param  Arg2                   Undefined
+-
+-  @return EFI_NOT_AVAILABLE_YET
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-CoreEfiNotAvailableYetArg2 (
+-  UINTN  Arg1,
+-  UINTN  Arg2
+-  )
+-{
+-  //
+-  // This function should never be executed.  If it does, then the architectural protocols
+-  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
+-  // DXE Core and all the Architectural Protocols are complete.
+-  //
+-
+-  return EFI_NOT_AVAILABLE_YET;
+-}
+-
+-/**
+-  Place holder function until all the Boot Services and Runtime Services are available.
+-
+-  @param  Arg1                   Undefined
+-  @param  Arg2                   Undefined
+-  @param  Arg3                   Undefined
+-
+-  @return EFI_NOT_AVAILABLE_YET
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-CoreEfiNotAvailableYetArg3 (
+-  UINTN  Arg1,
+-  UINTN  Arg2,
+-  UINTN  Arg3
+-  )
+-{
+-  //
+-  // This function should never be executed.  If it does, then the architectural protocols
+-  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
+-  // DXE Core and all the Architectural Protocols are complete.
+-  //
+-
+-  return EFI_NOT_AVAILABLE_YET;
+-}
+-
+-/**
+-  Place holder function until all the Boot Services and Runtime Services are available.
+-
+-  @param  Arg1                   Undefined
+-  @param  Arg2                   Undefined
+-  @param  Arg3                   Undefined
+-  @param  Arg4                   Undefined
+-
+-  @return EFI_NOT_AVAILABLE_YET
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-CoreEfiNotAvailableYetArg4 (
+-  UINTN  Arg1,
+-  UINTN  Arg2,
+-  UINTN  Arg3,
+-  UINTN  Arg4
+-  )
+-{
+-  //
+-  // This function should never be executed.  If it does, then the architectural protocols
+-  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
+-  // DXE Core and all the Architectural Protocols are complete.
+-  //
+-
+-  return EFI_NOT_AVAILABLE_YET;
+-}
+-
+-/**
+-  Place holder function until all the Boot Services and Runtime Services are available.
+-
+-  @param  Arg1                   Undefined
+-  @param  Arg2                   Undefined
+-  @param  Arg3                   Undefined
+-  @param  Arg4                   Undefined
+-  @param  Arg5                   Undefined
+-
+-  @return EFI_NOT_AVAILABLE_YET
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-CoreEfiNotAvailableYetArg5 (
+-  UINTN  Arg1,
+-  UINTN  Arg2,
+-  UINTN  Arg3,
+-  UINTN  Arg4,
+-  UINTN  Arg5
+-  )
+-{
+-  //
+-  // This function should never be executed.  If it does, then the architectural protocols
+-  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
+-  // DXE Core and all the Architectural Protocols are complete.
+-  //
+-
+-  return EFI_NOT_AVAILABLE_YET;
+-}
+-
+-/**
+-  Calcualte the 32-bit CRC in a EFI table using the service provided by the
+-  gRuntime service.
+-
+-  @param  Hdr                    Pointer to an EFI standard header
+-
+-**/
+-VOID
+-CalculateEfiHdrCrc (
+-  IN  OUT EFI_TABLE_HEADER  *Hdr
+-  )
+-{
+-  UINT32  Crc;
+-
+-  Hdr->CRC32 = 0;
+-
+-  //
+-  // If gBS->CalculateCrce32 () == CoreEfiNotAvailableYet () then
+-  //  Crc will come back as zero if we set it to zero here
+-  //
+-  Crc = 0;
+-  gBS->CalculateCrc32 ((UINT8 *)Hdr, Hdr->HeaderSize, &Crc);
+-  Hdr->CRC32 = Crc;
+-}
+-
+-/**
+-  Terminates all boot services.
+-
+-  @param  ImageHandle            Handle that identifies the exiting image.
+-  @param  MapKey                 Key to the latest memory map.
+-
+-  @retval EFI_SUCCESS            Boot Services terminated
+-  @retval EFI_INVALID_PARAMETER  MapKey is incorrect.
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-CoreExitBootServices (
+-  IN EFI_HANDLE  ImageHandle,
+-  IN UINTN       MapKey
+-  )
+-{
+-  EFI_STATUS  Status;
+-
+-  //
+-  // Notify other drivers of their last chance to use boot services
+-  // before the memory map is terminated.
+-  //
+-  if (!mExitBootServicesCalled) {
+-    CoreNotifySignalList (&gEfiEventBeforeExitBootServicesGuid);
+-    mExitBootServicesCalled = TRUE;
+-  }
+-
+-  //
+-  // Disable Timer
+-  //
+-  gTimer->SetTimerPeriod (gTimer, 0);
+-
+-  //
+-  // Terminate memory services if the MapKey matches
+-  //
+-  Status = CoreTerminateMemoryMap (MapKey);
+-  if (EFI_ERROR (Status)) {
+-    //
+-    // Notify other drivers that ExitBootServices fail
+-    //
+-    CoreNotifySignalList (&gEventExitBootServicesFailedGuid);
+-    return Status;
+-  }
+-
+-  gMemoryMapTerminated = TRUE;
+-
+-  //
+-  // Notify other drivers that we are exiting boot services.
+-  //
+-  CoreNotifySignalList (&gEfiEventExitBootServicesGuid);
+-
+-  //
+-  // Report that ExitBootServices() has been called
+-  //
+-  REPORT_STATUS_CODE (
+-    EFI_PROGRESS_CODE,
+-    (EFI_SOFTWARE_EFI_BOOT_SERVICE | EFI_SW_BS_PC_EXIT_BOOT_SERVICES)
+-    );
+-
+-  MemoryProtectionExitBootServicesCallback ();
+-
+-  //
+-  // Disable interrupt of Debug timer.
+-  //
+-  SaveAndSetDebugTimerInterrupt (FALSE);
+-
+-  //
+-  // Disable CPU Interrupts
+-  //
+-  gCpu->DisableInterrupt (gCpu);
+-
+-  //
+-  // Clear the non-runtime values of the EFI System Table
+-  //
+-  gDxeCoreST->BootServices        = NULL;
+-  gDxeCoreST->ConIn               = NULL;
+-  gDxeCoreST->ConsoleInHandle     = NULL;
+-  gDxeCoreST->ConOut              = NULL;
+-  gDxeCoreST->ConsoleOutHandle    = NULL;
+-  gDxeCoreST->StdErr              = NULL;
+-  gDxeCoreST->StandardErrorHandle = NULL;
+-
+-  //
+-  // Recompute the 32-bit CRC of the EFI System Table
+-  //
+-  CalculateEfiHdrCrc (&gDxeCoreST->Hdr);
+-
+-  //
+-  // Zero out the Boot Service Table
+-  //
+-  ZeroMem (gBS, sizeof (EFI_BOOT_SERVICES));
+-  gBS = NULL;
+-
+-  //
+-  // Update the AtRuntime field in Runtiem AP.
+-  //
+-  gRuntime->AtRuntime = TRUE;
+-
+-  return Status;
+-}
+-
+-/**
+-  Given a compressed source buffer, this function retrieves the size of the
+-  uncompressed buffer and the size of the scratch buffer required to decompress
+-  the compressed source buffer.
+-
+-  The GetInfo() function retrieves the size of the uncompressed buffer and the
+-  temporary scratch buffer required to decompress the buffer specified by Source
+-  and SourceSize. If the size of the uncompressed buffer or the size of the
+-  scratch buffer cannot be determined from the compressed data specified by
+-  Source and SourceData, then EFI_INVALID_PARAMETER is returned. Otherwise, the
+-  size of the uncompressed buffer is returned in DestinationSize, the size of
+-  the scratch buffer is returned in ScratchSize, and EFI_SUCCESS is returned.
+-  The GetInfo() function does not have scratch buffer available to perform a
+-  thorough checking of the validity of the source data. It just retrieves the
+-  "Original Size" field from the beginning bytes of the source data and output
+-  it as DestinationSize. And ScratchSize is specific to the decompression
+-  implementation.
+-
+-  @param  This               A pointer to the EFI_DECOMPRESS_PROTOCOL instance.
+-  @param  Source             The source buffer containing the compressed data.
+-  @param  SourceSize         The size, in bytes, of the source buffer.
+-  @param  DestinationSize    A pointer to the size, in bytes, of the
+-                             uncompressed buffer that will be generated when the
+-                             compressed buffer specified by Source and
+-                             SourceSize is decompressed.
+-  @param  ScratchSize        A pointer to the size, in bytes, of the scratch
+-                             buffer that is required to decompress the
+-                             compressed buffer specified by Source and
+-                             SourceSize.
+-
+-  @retval EFI_SUCCESS        The size of the uncompressed data was returned in
+-                             DestinationSize and the size of the scratch buffer
+-                             was returned in ScratchSize.
+-  @retval EFI_INVALID_PARAMETER The size of the uncompressed data or the size of
+-                                the scratch buffer cannot be determined from the
+-                                compressed data specified by Source and
+-                                SourceSize.
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-DxeMainUefiDecompressGetInfo (
+-  IN EFI_DECOMPRESS_PROTOCOL  *This,
+-  IN   VOID                   *Source,
+-  IN   UINT32                 SourceSize,
+-  OUT  UINT32                 *DestinationSize,
+-  OUT  UINT32                 *ScratchSize
+-  )
+-{
+-  if ((Source == NULL) || (DestinationSize == NULL) || (ScratchSize == NULL)) {
+-    return EFI_INVALID_PARAMETER;
+-  }
+-
+-  return UefiDecompressGetInfo (Source, SourceSize, DestinationSize, ScratchSize);
+-}
+-
+-/**
+-  Decompresses a compressed source buffer.
+-
+-  The Decompress() function extracts decompressed data to its original form.
+-  This protocol is designed so that the decompression algorithm can be
+-  implemented without using any memory services. As a result, the Decompress()
+-  Function is not allowed to call AllocatePool() or AllocatePages() in its
+-  implementation. It is the caller's responsibility to allocate and free the
+-  Destination and Scratch buffers.
+-  If the compressed source data specified by Source and SourceSize is
+-  successfully decompressed into Destination, then EFI_SUCCESS is returned. If
+-  the compressed source data specified by Source and SourceSize is not in a
+-  valid compressed data format, then EFI_INVALID_PARAMETER is returned.
+-
+-  @param  This                A pointer to the EFI_DECOMPRESS_PROTOCOL instance.
+-  @param  Source              The source buffer containing the compressed data.
+-  @param  SourceSize          SourceSizeThe size of source data.
+-  @param  Destination         On output, the destination buffer that contains
+-                              the uncompressed data.
+-  @param  DestinationSize     The size of the destination buffer.  The size of
+-                              the destination buffer needed is obtained from
+-                              EFI_DECOMPRESS_PROTOCOL.GetInfo().
+-  @param  Scratch             A temporary scratch buffer that is used to perform
+-                              the decompression.
+-  @param  ScratchSize         The size of scratch buffer. The size of the
+-                              scratch buffer needed is obtained from GetInfo().
+-
+-  @retval EFI_SUCCESS         Decompression completed successfully, and the
+-                              uncompressed buffer is returned in Destination.
+-  @retval EFI_INVALID_PARAMETER  The source buffer specified by Source and
+-                                 SourceSize is corrupted (not in a valid
+-                                 compressed format).
+-
+-**/
+-EFI_STATUS
+-EFIAPI
+-DxeMainUefiDecompress (
+-  IN     EFI_DECOMPRESS_PROTOCOL  *This,
+-  IN     VOID                     *Source,
+-  IN     UINT32                   SourceSize,
+-  IN OUT VOID                     *Destination,
+-  IN     UINT32                   DestinationSize,
+-  IN OUT VOID                     *Scratch,
+-  IN     UINT32                   ScratchSize
+-  )
+-{
+-  EFI_STATUS  Status;
+-  UINT32      TestDestinationSize;
+-  UINT32      TestScratchSize;
+-
+-  if ((Source == NULL) || (Destination == NULL) || (Scratch == NULL)) {
+-    return EFI_INVALID_PARAMETER;
+-  }
+-
+-  Status = UefiDecompressGetInfo (Source, SourceSize, &TestDestinationSize, &TestScratchSize);
+-  if (EFI_ERROR (Status)) {
+-    return Status;
+-  }
+-
+-  if ((ScratchSize < TestScratchSize) || (DestinationSize < TestDestinationSize)) {
+-    return RETURN_INVALID_PARAMETER;
+-  }
+-
+-  return UefiDecompress (Source, Destination, Scratch);
+-}
++/** @file
++  DXE Core Main Entry Point
++
++Copyright (c) 2006 - 2022, Intel Corporation. All rights reserved.<BR>
++SPDX-License-Identifier: BSD-2-Clause-Patent
++
++**/
++
++#include "DxeMain.h"
++#include <Library/BaseLib.h>
++#include <Protocol/GraphicsOutput.h>
++#include <Protocol/SimpleTextOut.h>
++#include <Protocol/SimpleTextIn.h>
++
++//
++// DXE Core Global Variables for Protocols from PEI
++//
++EFI_HANDLE  mDecompressHandle = NULL;
++
++//
++// DXE Core globals for Architecture Protocols
++//
++EFI_SECURITY_ARCH_PROTOCOL        *gSecurity      = NULL;
++EFI_SECURITY2_ARCH_PROTOCOL       *gSecurity2     = NULL;
++EFI_CPU_ARCH_PROTOCOL             *gCpu           = NULL;
++EFI_METRONOME_ARCH_PROTOCOL       *gMetronome     = NULL;
++EFI_TIMER_ARCH_PROTOCOL           *gTimer         = NULL;
++EFI_BDS_ARCH_PROTOCOL             *gBds           = NULL;
++EFI_WATCHDOG_TIMER_ARCH_PROTOCOL  *gWatchdogTimer = NULL;
++
++//
++// DXE Core globals for optional protocol dependencies
++//
++EFI_SMM_BASE2_PROTOCOL  *gSmmBase2 = NULL;
++
++//
++// DXE Core Global used to update core loaded image protocol handle
++//
++EFI_GUID                   *gDxeCoreFileName;
++EFI_LOADED_IMAGE_PROTOCOL  *gDxeCoreLoadedImage;
++
++//
++// DXE Core Module Variables
++//
++EFI_BOOT_SERVICES  mBootServices = {
++  {
++    EFI_BOOT_SERVICES_SIGNATURE,                                                          // Signature
++    EFI_BOOT_SERVICES_REVISION,                                                           // Revision
++    sizeof (EFI_BOOT_SERVICES),                                                           // HeaderSize
++    0,                                                                                    // CRC32
++    0                                                                                     // Reserved
++  },
++  (EFI_RAISE_TPL)CoreRaiseTpl,                                                            // RaiseTPL
++  (EFI_RESTORE_TPL)CoreRestoreTpl,                                                        // RestoreTPL
++  (EFI_ALLOCATE_PAGES)CoreAllocatePages,                                                  // AllocatePages
++  (EFI_FREE_PAGES)CoreFreePages,                                                          // FreePages
++  (EFI_GET_MEMORY_MAP)CoreGetMemoryMap,                                                   // GetMemoryMap
++  (EFI_ALLOCATE_POOL)CoreAllocatePool,                                                    // AllocatePool
++  (EFI_FREE_POOL)CoreFreePool,                                                            // FreePool
++  (EFI_CREATE_EVENT)CoreCreateEvent,                                                      // CreateEvent
++  (EFI_SET_TIMER)CoreSetTimer,                                                            // SetTimer
++  (EFI_WAIT_FOR_EVENT)CoreWaitForEvent,                                                   // WaitForEvent
++  (EFI_SIGNAL_EVENT)CoreSignalEvent,                                                      // SignalEvent
++  (EFI_CLOSE_EVENT)CoreCloseEvent,                                                        // CloseEvent
++  (EFI_CHECK_EVENT)CoreCheckEvent,                                                        // CheckEvent
++  (EFI_INSTALL_PROTOCOL_INTERFACE)CoreInstallProtocolInterface,                           // InstallProtocolInterface
++  (EFI_REINSTALL_PROTOCOL_INTERFACE)CoreReinstallProtocolInterface,                       // ReinstallProtocolInterface
++  (EFI_UNINSTALL_PROTOCOL_INTERFACE)CoreUninstallProtocolInterface,                       // UninstallProtocolInterface
++  (EFI_HANDLE_PROTOCOL)CoreHandleProtocol,                                                // HandleProtocol
++  (VOID *)NULL,                                                                           // Reserved
++  (EFI_REGISTER_PROTOCOL_NOTIFY)CoreRegisterProtocolNotify,                               // RegisterProtocolNotify
++  (EFI_LOCATE_HANDLE)CoreLocateHandle,                                                    // LocateHandle
++  (EFI_LOCATE_DEVICE_PATH)CoreLocateDevicePath,                                           // LocateDevicePath
++  (EFI_INSTALL_CONFIGURATION_TABLE)CoreInstallConfigurationTable,                         // InstallConfigurationTable
++  (EFI_IMAGE_LOAD)CoreLoadImage,                                                          // LoadImage
++  (EFI_IMAGE_START)CoreStartImage,                                                        // StartImage
++  (EFI_EXIT)CoreExit,                                                                     // Exit
++  (EFI_IMAGE_UNLOAD)CoreUnloadImage,                                                      // UnloadImage
++  (EFI_EXIT_BOOT_SERVICES)CoreExitBootServices,                                           // ExitBootServices
++  (EFI_GET_NEXT_MONOTONIC_COUNT)CoreEfiNotAvailableYetArg1,                               // GetNextMonotonicCount
++  (EFI_STALL)CoreStall,                                                                   // Stall
++  (EFI_SET_WATCHDOG_TIMER)CoreSetWatchdogTimer,                                           // SetWatchdogTimer
++  (EFI_CONNECT_CONTROLLER)CoreConnectController,                                          // ConnectController
++  (EFI_DISCONNECT_CONTROLLER)CoreDisconnectController,                                    // DisconnectController
++  (EFI_OPEN_PROTOCOL)CoreOpenProtocol,                                                    // OpenProtocol
++  (EFI_CLOSE_PROTOCOL)CoreCloseProtocol,                                                  // CloseProtocol
++  (EFI_OPEN_PROTOCOL_INFORMATION)CoreOpenProtocolInformation,                             // OpenProtocolInformation
++  (EFI_PROTOCOLS_PER_HANDLE)CoreProtocolsPerHandle,                                       // ProtocolsPerHandle
++  (EFI_LOCATE_HANDLE_BUFFER)CoreLocateHandleBuffer,                                       // LocateHandleBuffer
++  (EFI_LOCATE_PROTOCOL)CoreLocateProtocol,                                                // LocateProtocol
++  (EFI_INSTALL_MULTIPLE_PROTOCOL_INTERFACES)CoreInstallMultipleProtocolInterfaces,        // InstallMultipleProtocolInterfaces
++  (EFI_UNINSTALL_MULTIPLE_PROTOCOL_INTERFACES)CoreUninstallMultipleProtocolInterfaces,    // UninstallMultipleProtocolInterfaces
++  (EFI_CALCULATE_CRC32)CoreEfiNotAvailableYetArg3,                                        // CalculateCrc32
++  (EFI_COPY_MEM)CopyMem,                                                                  // CopyMem
++  (EFI_SET_MEM)SetMem,                                                                    // SetMem
++  (EFI_CREATE_EVENT_EX)CoreCreateEventEx                                                  // CreateEventEx
++};
++
++EFI_DXE_SERVICES  mDxeServices = {
++  {
++    DXE_SERVICES_SIGNATURE,                                           // Signature
++    DXE_SERVICES_REVISION,                                            // Revision
++    sizeof (DXE_SERVICES),                                            // HeaderSize
++    0,                                                                // CRC32
++    0                                                                 // Reserved
++  },
++  (EFI_ADD_MEMORY_SPACE)CoreAddMemorySpace,                               // AddMemorySpace
++  (EFI_ALLOCATE_MEMORY_SPACE)CoreAllocateMemorySpace,                     // AllocateMemorySpace
++  (EFI_FREE_MEMORY_SPACE)CoreFreeMemorySpace,                             // FreeMemorySpace
++  (EFI_REMOVE_MEMORY_SPACE)CoreRemoveMemorySpace,                         // RemoveMemorySpace
++  (EFI_GET_MEMORY_SPACE_DESCRIPTOR)CoreGetMemorySpaceDescriptor,          // GetMemorySpaceDescriptor
++  (EFI_SET_MEMORY_SPACE_ATTRIBUTES)CoreSetMemorySpaceAttributes,          // SetMemorySpaceAttributes
++  (EFI_GET_MEMORY_SPACE_MAP)CoreGetMemorySpaceMap,                        // GetMemorySpaceMap
++  (EFI_ADD_IO_SPACE)CoreAddIoSpace,                                       // AddIoSpace
++  (EFI_ALLOCATE_IO_SPACE)CoreAllocateIoSpace,                             // AllocateIoSpace
++  (EFI_FREE_IO_SPACE)CoreFreeIoSpace,                                     // FreeIoSpace
++  (EFI_REMOVE_IO_SPACE)CoreRemoveIoSpace,                                 // RemoveIoSpace
++  (EFI_GET_IO_SPACE_DESCRIPTOR)CoreGetIoSpaceDescriptor,                  // GetIoSpaceDescriptor
++  (EFI_GET_IO_SPACE_MAP)CoreGetIoSpaceMap,                                // GetIoSpaceMap
++  (EFI_DISPATCH)CoreDispatcher,                                           // Dispatch
++  (EFI_SCHEDULE)CoreSchedule,                                             // Schedule
++  (EFI_TRUST)CoreTrust,                                                   // Trust
++  (EFI_PROCESS_FIRMWARE_VOLUME)CoreProcessFirmwareVolume,                 // ProcessFirmwareVolume
++  (EFI_SET_MEMORY_SPACE_CAPABILITIES)CoreSetMemorySpaceCapabilities,      // SetMemorySpaceCapabilities
++};
++
++EFI_SYSTEM_TABLE  mEfiSystemTableTemplate = {
++  {
++    EFI_SYSTEM_TABLE_SIGNATURE,                                           // Signature
++    EFI_SYSTEM_TABLE_REVISION,                                            // Revision
++    sizeof (EFI_SYSTEM_TABLE),                                            // HeaderSize
++    0,                                                                    // CRC32
++    0                                                                     // Reserved
++  },
++  NULL,                                                                   // FirmwareVendor
++  0,                                                                      // FirmwareRevision
++  NULL,                                                                   // ConsoleInHandle
++  NULL,                                                                   // ConIn
++  NULL,                                                                   // ConsoleOutHandle
++  NULL,                                                                   // ConOut
++  NULL,                                                                   // StandardErrorHandle
++  NULL,                                                                   // StdErr
++  NULL,                                                                   // RuntimeServices
++  &mBootServices,                                                         // BootServices
++  0,                                                                      // NumberOfConfigurationTableEntries
++  NULL                                                                    // ConfigurationTable
++};
++
++EFI_RUNTIME_SERVICES  mEfiRuntimeServicesTableTemplate = {
++  {
++    EFI_RUNTIME_SERVICES_SIGNATURE,                               // Signature
++    EFI_RUNTIME_SERVICES_REVISION,                                // Revision
++    sizeof (EFI_RUNTIME_SERVICES),                                // HeaderSize
++    0,                                                            // CRC32
++    0                                                             // Reserved
++  },
++  (EFI_GET_TIME)CoreEfiNotAvailableYetArg2,                       // GetTime
++  (EFI_SET_TIME)CoreEfiNotAvailableYetArg1,                       // SetTime
++  (EFI_GET_WAKEUP_TIME)CoreEfiNotAvailableYetArg3,                // GetWakeupTime
++  (EFI_SET_WAKEUP_TIME)CoreEfiNotAvailableYetArg2,                // SetWakeupTime
++  (EFI_SET_VIRTUAL_ADDRESS_MAP)CoreEfiNotAvailableYetArg4,        // SetVirtualAddressMap
++  (EFI_CONVERT_POINTER)CoreEfiNotAvailableYetArg2,                // ConvertPointer
++  (EFI_GET_VARIABLE)CoreEfiNotAvailableYetArg5,                   // GetVariable
++  (EFI_GET_NEXT_VARIABLE_NAME)CoreEfiNotAvailableYetArg3,         // GetNextVariableName
++  (EFI_SET_VARIABLE)CoreEfiNotAvailableYetArg5,                   // SetVariable
++  (EFI_GET_NEXT_HIGH_MONO_COUNT)CoreEfiNotAvailableYetArg1,       // GetNextHighMonotonicCount
++  (EFI_RESET_SYSTEM)CoreEfiNotAvailableYetArg4,                   // ResetSystem
++  (EFI_UPDATE_CAPSULE)CoreEfiNotAvailableYetArg3,                 // UpdateCapsule
++  (EFI_QUERY_CAPSULE_CAPABILITIES)CoreEfiNotAvailableYetArg4,     // QueryCapsuleCapabilities
++  (EFI_QUERY_VARIABLE_INFO)CoreEfiNotAvailableYetArg4             // QueryVariableInfo
++};
++
++EFI_RUNTIME_ARCH_PROTOCOL  gRuntimeTemplate = {
++  INITIALIZE_LIST_HEAD_VARIABLE (gRuntimeTemplate.ImageHead),
++  INITIALIZE_LIST_HEAD_VARIABLE (gRuntimeTemplate.EventHead),
++
++  //
++  // Make sure Size != sizeof (EFI_MEMORY_DESCRIPTOR). This will
++  // prevent people from having pointer math bugs in their code.
++  // now you have to use *DescriptorSize to make things work.
++  //
++  sizeof (EFI_MEMORY_DESCRIPTOR) + sizeof (UINT64) - (sizeof (EFI_MEMORY_DESCRIPTOR) % sizeof (UINT64)),
++  EFI_MEMORY_DESCRIPTOR_VERSION,
++  0,
++  NULL,
++  NULL,
++  FALSE,
++  FALSE
++};
++
++EFI_RUNTIME_ARCH_PROTOCOL  *gRuntime = &gRuntimeTemplate;
++
++//
++// DXE Core Global Variables for the EFI System Table, Boot Services Table,
++// DXE Services Table, and Runtime Services Table
++//
++EFI_DXE_SERVICES  *gDxeCoreDS = &mDxeServices;
++EFI_SYSTEM_TABLE  *gDxeCoreST = NULL;
++
++//
++// For debug initialize gDxeCoreRT to template. gDxeCoreRT must be allocated from RT memory
++//  but gDxeCoreRT is used for ASSERT () and DEBUG () type macros so lets give it
++//  a value that will not cause debug infrastructure to crash early on.
++//
++EFI_RUNTIME_SERVICES  *gDxeCoreRT         = &mEfiRuntimeServicesTableTemplate;
++EFI_HANDLE            gDxeCoreImageHandle = NULL;
++
++BOOLEAN  gMemoryMapTerminated = FALSE;
++
++static BOOLEAN  mExitBootServicesCalled = FALSE;
++
++//
++// EFI Decompress Protocol
++//
++EFI_DECOMPRESS_PROTOCOL  gEfiDecompress = {
++  DxeMainUefiDecompressGetInfo,
++  DxeMainUefiDecompress
++};
++
++//
++// For Loading modules at fixed address feature, the configuration table is to cache the top address below which to load
++// Runtime code&boot time code
++//
++GLOBAL_REMOVE_IF_UNREFERENCED EFI_LOAD_FIXED_ADDRESS_CONFIGURATION_TABLE  gLoadModuleAtFixAddressConfigurationTable = { 0, 0 };
++
++// Main entry point to the DXE Core
++//
++
++//
++// ===========================================================================
++//  liuqin bring-up: a GOP plus a text console compiled straight into the DXE
++//  Core, together with the milestone colour bands used to watch progress.
++//
++//  Why here: the drivers under liuqinPkg are built into the firmware volume,
++//  but they never get to install their protocols, and BDS refuses to run the
++//  boot manager without ConOut. This code runs inside DxeMain, the one place
++//  that is proven to execute on this board.
++//
++//  Framebuffer: the ABL splash region, 0xB8000000, 1800x2880, 32 bpp, pitch
++//  7200 (uefiplat.cfg "Display Reserved"; the stock panel is an 1800x2880
++//  video-mode dual-DSI panel).
++// ===========================================================================
++//
++
++#define LIUQIN_FB_BASE      0xB8000000ULL
++#define LIUQIN_FB_WIDTH     1800
++#define LIUQIN_FB_HEIGHT    2880
++#define LIUQIN_FB_PITCH     7200
++#define LIUQIN_FONT_W       8
++#define LIUQIN_FONT_H       10
++#define LIUQIN_FONT_SCALE   2
++#define LIUQIN_COLS         (LIUQIN_FB_WIDTH  / (LIUQIN_FONT_W * LIUQIN_FONT_SCALE))
++#define LIUQIN_ROWS         (LIUQIN_FB_HEIGHT / (LIUQIN_FONT_H * LIUQIN_FONT_SCALE))
++
++STATIC CONST EFI_GUID  mLiuqinGopGuid    = { 0x9042A9DE, 0x23DC, 0x4A38, { 0x96, 0xFB, 0x7A, 0xDE, 0xD0, 0x80, 0x51, 0x6A }};
++STATIC CONST EFI_GUID  mLiuqinConOutGuid = { 0x387477C2, 0x69C7, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }};
++STATIC CONST EFI_GUID  mLiuqinConInGuid  = { 0x387477C1, 0x69C7, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }};
++
++STATIC CONST UINT8  mLiuqinFont[64][7] = {
++  { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }, { 0x00, 0x00, 0x5F, 0x00, 0x00, 0x00, 0x00 },
++  { 0x00, 0x07, 0x00, 0x07, 0x00, 0x00, 0x00 }, { 0x14, 0x7F, 0x14, 0x7F, 0x14, 0x00, 0x00 },
++  { 0x24, 0x2A, 0x7F, 0x2A, 0x12, 0x00, 0x00 }, { 0x23, 0x13, 0x08, 0x64, 0x62, 0x00, 0x00 },
++  { 0x36, 0x49, 0x55, 0x22, 0x50, 0x00, 0x00 }, { 0x00, 0x05, 0x03, 0x00, 0x00, 0x00, 0x00 },
++  { 0x00, 0x1C, 0x22, 0x41, 0x00, 0x00, 0x00 }, { 0x00, 0x41, 0x22, 0x1C, 0x00, 0x00, 0x00 },
++  { 0x08, 0x2A, 0x1C, 0x2A, 0x08, 0x00, 0x00 }, { 0x08, 0x08, 0x3E, 0x08, 0x08, 0x00, 0x00 },
++  { 0x00, 0x50, 0x30, 0x00, 0x00, 0x00, 0x00 }, { 0x08, 0x08, 0x08, 0x08, 0x08, 0x00, 0x00 },
++  { 0x00, 0x60, 0x60, 0x00, 0x00, 0x00, 0x00 }, { 0x20, 0x10, 0x08, 0x04, 0x02, 0x00, 0x00 },
++  { 0x3E, 0x51, 0x49, 0x45, 0x3E, 0x00, 0x00 }, { 0x00, 0x42, 0x7F, 0x40, 0x00, 0x00, 0x00 },
++  { 0x42, 0x61, 0x51, 0x49, 0x46, 0x00, 0x00 }, { 0x21, 0x41, 0x45, 0x4B, 0x31, 0x00, 0x00 },
++  { 0x18, 0x14, 0x12, 0x7F, 0x10, 0x00, 0x00 }, { 0x27, 0x45, 0x45, 0x45, 0x39, 0x00, 0x00 },
++  { 0x3C, 0x4A, 0x49, 0x49, 0x30, 0x00, 0x00 }, { 0x01, 0x71, 0x09, 0x05, 0x03, 0x00, 0x00 },
++  { 0x36, 0x49, 0x49, 0x49, 0x36, 0x00, 0x00 }, { 0x06, 0x49, 0x49, 0x29, 0x1E, 0x00, 0x00 },
++  { 0x00, 0x36, 0x36, 0x00, 0x00, 0x00, 0x00 }, { 0x00, 0x56, 0x36, 0x00, 0x00, 0x00, 0x00 },
++  { 0x08, 0x14, 0x22, 0x41, 0x00, 0x00, 0x00 }, { 0x14, 0x14, 0x14, 0x14, 0x14, 0x00, 0x00 },
++  { 0x00, 0x41, 0x22, 0x14, 0x08, 0x00, 0x00 }, { 0x02, 0x01, 0x51, 0x09, 0x06, 0x00, 0x00 },
++  { 0x32, 0x49, 0x79, 0x41, 0x3E, 0x00, 0x00 }, { 0x7E, 0x11, 0x11, 0x11, 0x7E, 0x00, 0x00 },
++  { 0x7F, 0x49, 0x49, 0x49, 0x36, 0x00, 0x00 }, { 0x3E, 0x41, 0x41, 0x41, 0x22, 0x00, 0x00 },
++  { 0x7F, 0x41, 0x41, 0x22, 0x1C, 0x00, 0x00 }, { 0x7F, 0x49, 0x49, 0x49, 0x41, 0x00, 0x00 },
++  { 0x7F, 0x09, 0x09, 0x09, 0x01, 0x00, 0x00 }, { 0x3E, 0x41, 0x49, 0x49, 0x7A, 0x00, 0x00 },
++  { 0x7F, 0x08, 0x08, 0x08, 0x7F, 0x00, 0x00 }, { 0x00, 0x41, 0x7F, 0x41, 0x00, 0x00, 0x00 },
++  { 0x20, 0x40, 0x41, 0x3F, 0x01, 0x00, 0x00 }, { 0x7F, 0x08, 0x14, 0x22, 0x41, 0x00, 0x00 },
++  { 0x7F, 0x40, 0x40, 0x40, 0x40, 0x00, 0x00 }, { 0x7F, 0x02, 0x0C, 0x02, 0x7F, 0x00, 0x00 },
++  { 0x7F, 0x04, 0x08, 0x10, 0x7F, 0x00, 0x00 }, { 0x3E, 0x41, 0x41, 0x41, 0x3E, 0x00, 0x00 },
++  { 0x7F, 0x09, 0x09, 0x09, 0x06, 0x00, 0x00 }, { 0x3E, 0x41, 0x51, 0x21, 0x5E, 0x00, 0x00 },
++  { 0x7F, 0x09, 0x19, 0x29, 0x46, 0x00, 0x00 }, { 0x46, 0x49, 0x49, 0x49, 0x31, 0x00, 0x00 },
++  { 0x01, 0x01, 0x7F, 0x01, 0x01, 0x00, 0x00 }, { 0x3F, 0x40, 0x40, 0x40, 0x3F, 0x00, 0x00 },
++  { 0x1F, 0x20, 0x40, 0x20, 0x1F, 0x00, 0x00 }, { 0x7F, 0x20, 0x18, 0x20, 0x7F, 0x00, 0x00 },
++  { 0x63, 0x14, 0x08, 0x14, 0x63, 0x00, 0x00 }, { 0x03, 0x04, 0x78, 0x04, 0x03, 0x00, 0x00 },
++  { 0x61, 0x51, 0x49, 0x45, 0x43, 0x00, 0x00 }, { 0x00, 0x7F, 0x41, 0x41, 0x00, 0x00, 0x00 },
++  { 0x02, 0x04, 0x08, 0x10, 0x20, 0x00, 0x00 }, { 0x00, 0x41, 0x41, 0x7F, 0x00, 0x00, 0x00 },
++  { 0x04, 0x02, 0x01, 0x02, 0x04, 0x00, 0x00 }, { 0x40, 0x40, 0x40, 0x40, 0x40, 0x00, 0x00 },
++};
++
++STATIC UINTN  mLiuqinCurX;
++STATIC UINTN  mLiuqinCurY;
++STATIC EFI_HANDLE  mLiuqinGopHandle = NULL;
++
++STATIC
++VOID
++LiuqinFill (
++  IN UINTN   X0,
++  IN UINTN   Y0,
++  IN UINTN   W,
++  IN UINTN   H,
++  IN UINT32  Color
++  )
++{
++  volatile UINT32  *Fb;
++  UINTN            X;
++  UINTN            Y;
++
++  Fb = (volatile UINT32 *)(UINTN)LIUQIN_FB_BASE;
++  for (Y = Y0; (Y < Y0 + H) && (Y < LIUQIN_FB_HEIGHT); Y++) {
++    for (X = X0; (X < X0 + W) && (X < LIUQIN_FB_WIDTH); X++) {
++      Fb[(Y * (LIUQIN_FB_PITCH / 4)) + X] = Color;
++    }
++  }
++}
++
++//
++// Milestone band: 50 rows tall, at the given row, across the panel.
++//
++STATIC
++VOID
++DxeBand (
++  IN UINTN   Row,
++  IN UINT32  Color
++  )
++{
++  LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 50, Color);
++}
++
++STATIC
++VOID
++LiuqinDrawChar (
++  IN CHAR16  Ch
++  )
++{
++  UINTN  G;
++  UINTN  Row;
++  UINTN  Col;
++  UINT8  Bits;
++  UINTN  X0;
++  UINTN  Y0;
++
++  if (Ch == L'\r') {
++    mLiuqinCurX = 0;
++    return;
++  }
++  if (Ch == L'\n') {
++    mLiuqinCurX = 0;
++    mLiuqinCurY++;
++    return;
++  }
++
++  G  = (Ch >= 0x20 && Ch <= 0x5F) ? (UINTN)(Ch - 0x20) : (UINTN)('?' - 0x20);
++  X0 = mLiuqinCurX * LIUQIN_FONT_W * LIUQIN_FONT_SCALE;
++  Y0 = mLiuqinCurY * LIUQIN_FONT_H * LIUQIN_FONT_SCALE;
++
++  LiuqinFill (X0, Y0, LIUQIN_FONT_W * LIUQIN_FONT_SCALE, LIUQIN_FONT_H * LIUQIN_FONT_SCALE, 0xFF000000);
++  for (Row = 0; Row < 7; Row++) {
++    Bits = mLiuqinFont[G][Row];
++    for (Col = 0; Col < 5; Col++) {
++      if ((Bits >> (4 - Col)) & 1) {
++        LiuqinFill (
++          X0 + (Col * LIUQIN_FONT_SCALE),
++          Y0 + (Row * LIUQIN_FONT_SCALE),
++          LIUQIN_FONT_SCALE,
++          LIUQIN_FONT_SCALE,
++          0xFFFFFFFF
++          );
++      }
++    }
++  }
++
++  mLiuqinCurX++;
++  if (mLiuqinCurX >= LIUQIN_COLS) {
++    mLiuqinCurX = 0;
++    mLiuqinCurY++;
++  }
++  if (mLiuqinCurY >= LIUQIN_ROWS) {
++    mLiuqinCurY = 0;
++  }
++}
++
++STATIC EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  mLiuqinModeInfo = {
++  0,
++  LIUQIN_FB_WIDTH,
++  LIUQIN_FB_HEIGHT,
++  PixelBlueGreenRedReserved8BitPerColor,
++  { 0, 0, 0, 0 },
++  LIUQIN_FB_PITCH / 4
++};
++
++STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL_MODE  mLiuqinMode = {
++  1, 0, &mLiuqinModeInfo, sizeof (mLiuqinModeInfo),
++  LIUQIN_FB_BASE, (UINTN)(LIUQIN_FB_PITCH * LIUQIN_FB_HEIGHT)
++};
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinGopQueryMode (
++  IN  EFI_GRAPHICS_OUTPUT_PROTOCOL          *This,
++  IN  UINT32                                ModeNumber,
++  OUT UINTN                                 *SizeOfInfo,
++  OUT EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  **Info
++  )
++{
++  if (ModeNumber != 0) {
++    return EFI_UNSUPPORTED;
++  }
++  *SizeOfInfo = sizeof (mLiuqinModeInfo);
++  *Info       = &mLiuqinModeInfo;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinGopSetMode (
++  IN EFI_GRAPHICS_OUTPUT_PROTOCOL  *This,
++  IN UINT32                        ModeNumber
++  )
++{
++  return (ModeNumber == 0) ? EFI_SUCCESS : EFI_UNSUPPORTED;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinGopBlt (
++  IN EFI_GRAPHICS_OUTPUT_PROTOCOL       *This,
++  IN EFI_GRAPHICS_OUTPUT_BLT_PIXEL      *BltBuffer,
++  IN EFI_GRAPHICS_OUTPUT_BLT_OPERATION  BltOperation,
++  IN UINTN                              SourceX,
++  IN UINTN                              SourceY,
++  IN UINTN                              DestinationX,
++  IN UINTN                              DestinationY,
++  IN UINTN                              Width,
++  IN UINTN                              Height,
++  IN UINTN                              Delta
++  )
++{
++  return EFI_UNSUPPORTED;
++}
++
++STATIC EFI_GRAPHICS_OUTPUT_PROTOCOL  mLiuqinGop = {
++  LiuqinGopQueryMode,
++  LiuqinGopSetMode,
++  LiuqinGopBlt,
++  &mLiuqinMode
++};
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConReset (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN BOOLEAN                          ExtendedVerification
++  )
++{
++  mLiuqinCurX = 0;
++  mLiuqinCurY = 0;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConOutputString (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN CHAR16                           *String
++  )
++{
++  while (*String != 0) {
++    LiuqinDrawChar (*String);
++    String++;
++  }
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConTestString (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN CHAR16                           *String
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConQueryMode (
++  IN  EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN  UINTN                            ModeNumber,
++  OUT UINTN                            *Columns,
++  OUT UINTN                            *Rows
++  )
++{
++  if (ModeNumber != 0) {
++    return EFI_UNSUPPORTED;
++  }
++  *Columns = LIUQIN_COLS;
++  *Rows    = LIUQIN_ROWS;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConSetMode (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN UINTN                            ModeNumber
++  )
++{
++  return (ModeNumber == 0) ? EFI_SUCCESS : EFI_UNSUPPORTED;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConSetAttribute (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN UINTN                            Attribute
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConClearScreen (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This
++  )
++{
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF000000);
++  mLiuqinCurX = 0;
++  mLiuqinCurY = 0;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConSetCursorPosition (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN UINTN                            Column,
++  IN UINTN                            Row
++  )
++{
++  if ((Column >= LIUQIN_COLS) || (Row >= LIUQIN_ROWS)) {
++    return EFI_UNSUPPORTED;
++  }
++  mLiuqinCurX = Column;
++  mLiuqinCurY = Row;
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConEnableCursor (
++  IN EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  *This,
++  IN BOOLEAN                          Visible
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC EFI_SIMPLE_TEXT_OUTPUT_MODE  mLiuqinConMode = {
++  0, 0, 0, 0, 0, FALSE
++};
++
++STATIC EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL  mLiuqinConOut = {
++  LiuqinConReset,
++  LiuqinConOutputString,
++  LiuqinConTestString,
++  LiuqinConQueryMode,
++  LiuqinConSetMode,
++  LiuqinConSetAttribute,
++  LiuqinConClearScreen,
++  LiuqinConSetCursorPosition,
++  LiuqinConEnableCursor,
++  &mLiuqinConMode
++};
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConInReset (
++  IN EFI_SIMPLE_TEXT_INPUT_PROTOCOL  *This,
++  IN BOOLEAN                         ExtendedVerification
++  )
++{
++  return EFI_SUCCESS;
++}
++
++STATIC
++EFI_STATUS
++EFIAPI
++LiuqinConInReadKeyStroke (
++  IN  EFI_SIMPLE_TEXT_INPUT_PROTOCOL  *This,
++  OUT EFI_INPUT_KEY                   *Key
++  )
++{
++  return EFI_NOT_READY;
++}
++
++STATIC EFI_SIMPLE_TEXT_INPUT_PROTOCOL  mLiuqinConIn = {
++  LiuqinConInReset,
++  LiuqinConInReadKeyStroke,
++  (EFI_EVENT)NULL
++};
++
++/**
++  Busy-wait on the generic timer. gBS is not reliable this early, so the timer
++  system registers are used directly. This exists only to hold a visible state on
++  the panel for long enough to be read; it carries no result.
++**/
++STATIC
++VOID
++LiuqinStall (
++  IN UINTN  Seconds
++  )
++{
++  UINT64  Freq;
++  UINT64  Start;
++  UINT64  Now;
++  UINT64  Ticks;
++
++  __asm__ __volatile__ ("mrs %0, cntfrq_el0" : "=r" (Freq));
++  if (Freq == 0) {
++    Freq = 19200000;
++  }
++
++  Ticks = Freq * Seconds;
++  __asm__ __volatile__ ("isb; mrs %0, cntpct_el0" : "=r" (Start));
++  do {
++    __asm__ __volatile__ ("isb; mrs %0, cntpct_el0" : "=r" (Now));
++  } while ((Now - Start) < Ticks);
++}
++
++/**
++  Tell at the very top of DxeMain: the top strip turns orange and stays for 20
++  seconds, then goes grey. Seeing it proves DxeMain's patched code runs; not
++  seeing it means the patched core never executes.
++**/
++STATIC
++VOID
++LiuqinEntryTell (
++  VOID
++  )
++{
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFFFF8000);   // orange: DxeMain code running
++  LiuqinStall (20);
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFF808080);   // grey: carrying on
++}
++
++/**
++  Install the GOP and the text console, and show progress on the panel.
++
++  Uses the DXE Core's own CoreInstallProtocolInterface and gDxeCoreST rather than
++  gBS/gST: those belong to UefiBootServicesTableLib and are not guaranteed to be
++  populated inside the core.
++
++  Visibility first: the function paints the WHOLE panel cyan and holds it for a
++  minute. That is a plain binary tell -- a cyan screen means this code ran; the
++  old milestone bands alone mean it did not. After that it paints one strip per
++  step (white = reached, then green/red for GOP, ConOut, ConIn, system table) and
++  finally holds forever.
++**/
++STATIC
++VOID
++LiuqinInstallConsole (
++  VOID
++  )
++{
++  EFI_STATUS  Status;
++  UINTN       Row;
++
++  // Step 0: whole panel cyan, held for a minute so it cannot be missed.
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF00FFFF);
++  LiuqinStall (60);
++
++  // Then the progress strips, top down.
++  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 200, 0xFFFFFFFF);   // white: reached
++
++  Row = 220;
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinGopGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinGop
++             );
++  LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  Row += 220;
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinConOutGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinConOut
++             );
++  LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  Row += 220;
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinConInGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinConIn
++             );
++  LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  Row += 220;
++  if (gDxeCoreST != NULL) {
++    gDxeCoreST->ConOut              = &mLiuqinConOut;
++    gDxeCoreST->ConIn               = &mLiuqinConIn;
++    gDxeCoreST->ConsoleOutHandle    = mLiuqinGopHandle;
++    gDxeCoreST->ConsoleInHandle     = mLiuqinGopHandle;
++    gDxeCoreST->StandardErrorHandle = mLiuqinGopHandle;
++    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFF00FF00);
++  } else {
++    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFFFF0000);
++  }
++
++  // Say so on the console too.
++  mLiuqinCurX = 0;
++  mLiuqinCurY = 60;
++  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
++
++  //
++  // Hold forever. A plain CpuDeadLoop (or an empty loop) can be folded away by
++  // the optimiser, and a watchdog or the normal "no boot option" path would then
++  // return the tablet to Android. This loop has a side effect the compiler must
++  // keep, so the strips stay on the panel.
++  //
++  for ( ; ; ) {
++    LiuqinFill (0, 0, 8, 8, 0xFFFFFFFF);
++  }
++}
++
++/**
++  Main entry point to DXE Core.
++
++  @param  HobStart               Pointer to the beginning of the HOB List from PEI.
++
++  @return This function should never return.
++
++**/
++VOID
++EFIAPI
++DxeMain (
++  IN  VOID  *HobStart
++  )
++{
++  DxeBand (2400, 0xFF00FF00);   /* DXE core entered */
++  LiuqinEntryTell ();         /* orange strip held 20 s, then grey */
++  EFI_STATUS                    Status;
++  EFI_PHYSICAL_ADDRESS          MemoryBaseAddress;
++  UINT64                        MemoryLength;
++  PE_COFF_LOADER_IMAGE_CONTEXT  ImageContext;
++  UINTN                         Index;
++  EFI_HOB_GUID_TYPE             *GuidHob;
++  EFI_VECTOR_HANDOFF_INFO       *VectorInfoList;
++  EFI_VECTOR_HANDOFF_INFO       *VectorInfo;
++  VOID                          *EntryPoint;
++
++  //
++  // Setup the default exception handlers
++  //
++  VectorInfoList = NULL;
++  GuidHob        = GetNextGuidHob (&gEfiVectorHandoffInfoPpiGuid, HobStart);
++  if (GuidHob != NULL) {
++    VectorInfoList = (EFI_VECTOR_HANDOFF_INFO *)(GET_GUID_HOB_DATA (GuidHob));
++  }
++
++  Status = InitializeCpuExceptionHandlers (VectorInfoList);
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Setup Exception Stack
++  //
++  Status = InitializeSeparateExceptionStacks (NULL, NULL);
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Initialize Debug Agent to support source level debug in DXE phase
++  //
++  InitializeDebugAgent (DEBUG_AGENT_INIT_DXE_CORE, HobStart, NULL);
++
++  //
++  // Initialize Memory Services
++  //
++  CoreInitializeMemoryServices (&HobStart, &MemoryBaseAddress, &MemoryLength);
++  DxeBand (2470, 0xFF00FFFF);   /* memory services up */
++
++  MemoryProfileInit (HobStart);
++
++  //
++  // Start the Handle Services.
++  //
++  Status = CoreInitializeHandleServices ();
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Start the Image Services.
++  //
++  Status = CoreInitializeImageServices (HobStart);
++  // MU_CHANGE START Assert Status but omit EFI_NOT_READY as it just implies gCPU is not yet installed
++  if (Status != EFI_NOT_READY) {
++    ASSERT_EFI_ERROR (Status);
++  }
++
++  //
++  // Initialize the Global Coherency Domain Services
++  //
++  Status = CoreInitializeGcdServices (&HobStart, MemoryBaseAddress, MemoryLength);
++  DxeBand (2540, 0xFF0000FF);   /* GCD services up */
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Allocate the EFI System Table and EFI Runtime Service Table from EfiRuntimeServicesData
++  // Use the templates to initialize the contents of the EFI System Table and EFI Runtime Services Table
++  //
++  gDxeCoreST = AllocateRuntimeCopyPool (sizeof (EFI_SYSTEM_TABLE), &mEfiSystemTableTemplate);
++  ASSERT (gDxeCoreST != NULL);
++
++  gDxeCoreRT = AllocateRuntimeCopyPool (sizeof (EFI_RUNTIME_SERVICES), &mEfiRuntimeServicesTableTemplate);
++  ASSERT (gDxeCoreRT != NULL);
++
++  gDxeCoreST->RuntimeServices = gDxeCoreRT;
++
++  //
++  // Update DXE Core Loaded Image Protocol with allocated UEFI System Table
++  //
++  gDxeCoreLoadedImage->SystemTable = gDxeCoreST;
++
++  //
++  // Call constructor for all libraries
++  //
++  ProcessLibraryConstructorList (gDxeCoreImageHandle, gDxeCoreST);
++  PERF_CROSSMODULE_END ("PEI");
++  PERF_CROSSMODULE_BEGIN ("DXE");
++
++  //
++  // Log MemoryBaseAddress and MemoryLength again (from
++  // CoreInitializeMemoryServices()), now that library constructors have
++  // executed.
++  //
++  DEBUG ((
++    DEBUG_INFO,
++    "%a: MemoryBaseAddress=0x%Lx MemoryLength=0x%Lx\n",
++    __func__,
++    MemoryBaseAddress,
++    MemoryLength
++    ));
++
++  //
++  // Report DXE Core image information to the PE/COFF Extra Action Library
++  //
++  ZeroMem (&ImageContext, sizeof (ImageContext));
++  ImageContext.ImageAddress  = (EFI_PHYSICAL_ADDRESS)(UINTN)gDxeCoreLoadedImage->ImageBase;
++  ImageContext.PdbPointer    = PeCoffLoaderGetPdbPointer ((VOID *)(UINTN)ImageContext.ImageAddress);
++  ImageContext.SizeOfHeaders = PeCoffGetSizeOfHeaders ((VOID *)(UINTN)ImageContext.ImageAddress);
++  Status                     = PeCoffLoaderGetEntryPoint ((VOID *)(UINTN)ImageContext.ImageAddress, &EntryPoint);
++  if (Status == EFI_SUCCESS) {
++    ImageContext.EntryPoint = (EFI_PHYSICAL_ADDRESS)(UINTN)EntryPoint;
++  }
++
++  ImageContext.Handle    = (VOID *)(UINTN)gDxeCoreLoadedImage->ImageBase;
++  ImageContext.ImageRead = PeCoffLoaderImageReadFromMemory;
++  PeCoffLoaderRelocateImageExtraAction (&ImageContext);
++
++  //
++  // Install the DXE Services Table into the EFI System Tables's Configuration Table
++  //
++  Status = CoreInstallConfigurationTable (&gEfiDxeServicesTableGuid, gDxeCoreDS);
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Install the HOB List into the EFI System Tables's Configuration Table
++  //
++  Status = CoreInstallConfigurationTable (&gEfiHobListGuid, HobStart);
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Install Memory Type Information Table into the EFI System Tables's Configuration Table
++  //
++  Status = CoreInstallConfigurationTable (&gEfiMemoryTypeInformationGuid, &gMemoryTypeInformation);
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // If Loading modules At fixed address feature is enabled, install Load moduels at fixed address
++  // Configuration Table so that user could easily to retrieve the top address to load Dxe and PEI
++  // Code and Tseg base to load SMM driver.
++  //
++  if (PcdGet64 (PcdLoadModuleAtFixAddressEnable) != 0) {
++    Status = CoreInstallConfigurationTable (&gLoadFixedAddressConfigurationTableGuid, &gLoadModuleAtFixAddressConfigurationTable);
++    ASSERT_EFI_ERROR (Status);
++  }
++
++  //
++  // Report Status Code here for DXE_ENTRY_POINT once it is available
++  //
++  REPORT_STATUS_CODE (
++    EFI_PROGRESS_CODE,
++    (EFI_SOFTWARE_DXE_CORE | EFI_SW_DXE_CORE_PC_ENTRY_POINT)
++    );
++
++  //
++  // Create the aligned system table pointer structure that is used by external
++  // debuggers to locate the system table...  Also, install debug image info
++  // configuration table.
++  //
++  CoreInitializeDebugImageInfoTable ();
++  CoreNewDebugImageInfoEntry (
++    EFI_DEBUG_IMAGE_INFO_TYPE_NORMAL,
++    gDxeCoreLoadedImage,
++    gDxeCoreImageHandle
++    );
++
++  DEBUG ((DEBUG_INFO | DEBUG_LOAD, "HOBLIST address in DXE = 0x%p\n", HobStart));
++
++  DEBUG_CODE_BEGIN ();
++  EFI_PEI_HOB_POINTERS  Hob;
++
++  for (Hob.Raw = HobStart; !END_OF_HOB_LIST (Hob); Hob.Raw = GET_NEXT_HOB (Hob)) {
++    if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_MEMORY_ALLOCATION) {
++      DEBUG ((
++        DEBUG_INFO | DEBUG_LOAD,
++        "Memory Allocation 0x%08x 0x%0lx - 0x%0lx\n", \
++        Hob.MemoryAllocation->AllocDescriptor.MemoryType,                      \
++        Hob.MemoryAllocation->AllocDescriptor.MemoryBaseAddress,               \
++        Hob.MemoryAllocation->AllocDescriptor.MemoryBaseAddress + Hob.MemoryAllocation->AllocDescriptor.MemoryLength - 1
++        ));
++    }
++  }
++
++  for (Hob.Raw = HobStart; !END_OF_HOB_LIST (Hob); Hob.Raw = GET_NEXT_HOB (Hob)) {
++    if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_FV) {
++      DEBUG ((
++        DEBUG_INFO | DEBUG_LOAD,
++        "FV Hob            0x%0lx - 0x%0lx\n",
++        Hob.FirmwareVolume->BaseAddress,
++        Hob.FirmwareVolume->BaseAddress + Hob.FirmwareVolume->Length - 1
++        ));
++    } else if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_FV2) {
++      DEBUG ((
++        DEBUG_INFO | DEBUG_LOAD,
++        "FV2 Hob           0x%0lx - 0x%0lx\n",
++        Hob.FirmwareVolume2->BaseAddress,
++        Hob.FirmwareVolume2->BaseAddress + Hob.FirmwareVolume2->Length - 1
++        ));
++      DEBUG ((
++        DEBUG_INFO | DEBUG_LOAD,
++        "                  %g - %g\n",
++        &Hob.FirmwareVolume2->FvName,
++        &Hob.FirmwareVolume2->FileName
++        ));
++    } else if (GET_HOB_TYPE (Hob) == EFI_HOB_TYPE_FV3) {
++      DEBUG ((
++        DEBUG_INFO | DEBUG_LOAD,
++        "FV3 Hob           0x%0lx - 0x%0lx - 0x%x - 0x%x\n",
++        Hob.FirmwareVolume3->BaseAddress,
++        Hob.FirmwareVolume3->BaseAddress + Hob.FirmwareVolume3->Length - 1,
++        Hob.FirmwareVolume3->AuthenticationStatus,
++        Hob.FirmwareVolume3->ExtractedFv
++        ));
++      if (Hob.FirmwareVolume3->ExtractedFv) {
++        DEBUG ((
++          DEBUG_INFO | DEBUG_LOAD,
++          "                  %g - %g\n",
++          &Hob.FirmwareVolume3->FvName,
++          &Hob.FirmwareVolume3->FileName
++          ));
++      }
++    }
++  }
++
++  DEBUG_CODE_END ();
++
++  //
++  // Initialize the Event Services
++  //
++  Status = CoreInitializeEventServices ();
++  DxeBand (2610, 0xFFFF00FF);   /* event services up */
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Give the debug agent a chance to initialize with events.
++  //
++  InitializeDebugAgent (DEBUG_AGENT_INIT_DXE_CORE_LATE, HobStart, NULL);
++
++  MemoryProfileInstallProtocol ();
++
++  CoreInitializeMemoryAttributesTable ();
++  CoreInitializeMemoryProtection ();
++
++  //
++  // Get persisted vector hand-off info from GUIDeed HOB again due to HobStart may be updated,
++  // and install configuration table
++  //
++  GuidHob = GetNextGuidHob (&gEfiVectorHandoffInfoPpiGuid, HobStart);
++  if (GuidHob != NULL) {
++    VectorInfoList = (EFI_VECTOR_HANDOFF_INFO *)(GET_GUID_HOB_DATA (GuidHob));
++    VectorInfo     = VectorInfoList;
++    Index          = 1;
++    while (VectorInfo->Attribute != EFI_VECTOR_HANDOFF_LAST_ENTRY) {
++      VectorInfo++;
++      Index++;
++    }
++
++    VectorInfo = AllocateCopyPool (sizeof (EFI_VECTOR_HANDOFF_INFO) * Index, (VOID *)VectorInfoList);
++    ASSERT (VectorInfo != NULL);
++    Status = CoreInstallConfigurationTable (&gEfiVectorHandoffTableGuid, (VOID *)VectorInfo);
++    ASSERT_EFI_ERROR (Status);
++  }
++
++  //
++  // Get the Protocols that were passed in from PEI to DXE through GUIDed HOBs
++  //
++  // These Protocols are not architectural. This implementation is sharing code between
++  // PEI and DXE in order to save FLASH space. These Protocols could also be implemented
++  // as part of the DXE Core. However, that would also require the DXE Core to be ported
++  // each time a different CPU is used, a different Decompression algorithm is used, or a
++  // different Image type is used. By placing these Protocols in PEI, the DXE Core remains
++  // generic, and only PEI and the Arch Protocols need to be ported from Platform to Platform,
++  // and from CPU to CPU.
++  //
++
++  //
++  // Publish the EFI, Tiano, and Custom Decompress protocols for use by other DXE components
++  //
++  Status = CoreInstallMultipleProtocolInterfaces (
++             &mDecompressHandle,
++             &gEfiDecompressProtocolGuid,
++             &gEfiDecompress,
++             NULL
++             );
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Register for the GUIDs of the Architectural Protocols, so the rest of the
++  // EFI Boot Services and EFI Runtime Services tables can be filled in.
++  // Also register for the GUIDs of optional protocols.
++  //
++  CoreNotifyOnProtocolInstallation ();
++
++  //
++  // Produce Firmware Volume Protocols, one for each FV in the HOB list.
++  //
++  Status = FwVolBlockDriverInit (gDxeCoreImageHandle, gDxeCoreST);
++  ASSERT_EFI_ERROR (Status);
++
++  Status = FwVolDriverInit (gDxeCoreImageHandle, gDxeCoreST);
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Produce the Section Extraction Protocol
++  //
++  Status = InitializeSectionExtraction (gDxeCoreImageHandle, gDxeCoreST);
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Initialize the DXE Dispatcher
++  //
++  LiuqinInstallConsole ();   /* liuqin: GOP + ConOut before the dispatcher */
++  CoreInitializeDispatcher ();
++  DxeBand (2680, 0xFFFFA500);   /* dispatcher initialised */
++
++  //
++  // Invoke the DXE Dispatcher
++  //
++  CoreDispatcher ();
++  DxeBand (2750, 0xFFFFFFFF);   /* dispatcher returned */
++
++  //
++  // Display Architectural protocols that were not loaded if this is DEBUG build
++  //
++  DEBUG_CODE_BEGIN ();
++  CoreDisplayMissingArchProtocols ();
++  DEBUG_CODE_END ();
++
++  //
++  // Display any drivers that were not dispatched because dependency expression
++  // evaluated to false if this is a debug build
++  //
++  DEBUG_CODE_BEGIN ();
++  CoreDisplayDiscoveredNotDispatched ();
++  DEBUG_CODE_END ();
++
++  //
++  // Assert if the Architectural Protocols are not present.
++  //
++  Status = CoreAllEfiServicesAvailable ();
++  if (EFI_ERROR (Status)) {
++    //
++    // Report Status code that some Architectural Protocols are not present.
++    //
++    REPORT_STATUS_CODE (
++      EFI_ERROR_CODE | EFI_ERROR_MAJOR,
++      (EFI_SOFTWARE_DXE_CORE | EFI_SW_DXE_CORE_EC_NO_ARCH)
++      );
++  }
++
++  ASSERT_EFI_ERROR (Status);
++
++  //
++  // Report Status code before transfer control to BDS
++  //
++  REPORT_STATUS_CODE (
++    EFI_PROGRESS_CODE,
++    (EFI_SOFTWARE_DXE_CORE | EFI_SW_DXE_CORE_PC_HANDOFF_TO_NEXT)
++    );
++
++  //
++  // Transfer control to the BDS Architectural Protocol
++  //
++  gBds->Entry (gBds);
++
++  //
++  // BDS should never return
++  //
++  ASSERT (FALSE);
++  CpuDeadLoop ();
++
++  UNREACHABLE ();
++}
++
++/**
++  Place holder function until all the Boot Services and Runtime Services are
++  available.
++
++  @param  Arg1                   Undefined
++
++  @return EFI_NOT_AVAILABLE_YET
++
++**/
++EFI_STATUS
++EFIAPI
++CoreEfiNotAvailableYetArg1 (
++  UINTN  Arg1
++  )
++{
++  //
++  // This function should never be executed.  If it does, then the architectural protocols
++  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
++  // DXE Core and all the Architectural Protocols are complete.
++  //
++
++  return EFI_NOT_AVAILABLE_YET;
++}
++
++/**
++  Place holder function until all the Boot Services and Runtime Services are available.
++
++  @param  Arg1                   Undefined
++  @param  Arg2                   Undefined
++
++  @return EFI_NOT_AVAILABLE_YET
++
++**/
++EFI_STATUS
++EFIAPI
++CoreEfiNotAvailableYetArg2 (
++  UINTN  Arg1,
++  UINTN  Arg2
++  )
++{
++  //
++  // This function should never be executed.  If it does, then the architectural protocols
++  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
++  // DXE Core and all the Architectural Protocols are complete.
++  //
++
++  return EFI_NOT_AVAILABLE_YET;
++}
++
++/**
++  Place holder function until all the Boot Services and Runtime Services are available.
++
++  @param  Arg1                   Undefined
++  @param  Arg2                   Undefined
++  @param  Arg3                   Undefined
++
++  @return EFI_NOT_AVAILABLE_YET
++
++**/
++EFI_STATUS
++EFIAPI
++CoreEfiNotAvailableYetArg3 (
++  UINTN  Arg1,
++  UINTN  Arg2,
++  UINTN  Arg3
++  )
++{
++  //
++  // This function should never be executed.  If it does, then the architectural protocols
++  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
++  // DXE Core and all the Architectural Protocols are complete.
++  //
++
++  return EFI_NOT_AVAILABLE_YET;
++}
++
++/**
++  Place holder function until all the Boot Services and Runtime Services are available.
++
++  @param  Arg1                   Undefined
++  @param  Arg2                   Undefined
++  @param  Arg3                   Undefined
++  @param  Arg4                   Undefined
++
++  @return EFI_NOT_AVAILABLE_YET
++
++**/
++EFI_STATUS
++EFIAPI
++CoreEfiNotAvailableYetArg4 (
++  UINTN  Arg1,
++  UINTN  Arg2,
++  UINTN  Arg3,
++  UINTN  Arg4
++  )
++{
++  //
++  // This function should never be executed.  If it does, then the architectural protocols
++  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
++  // DXE Core and all the Architectural Protocols are complete.
++  //
++
++  return EFI_NOT_AVAILABLE_YET;
++}
++
++/**
++  Place holder function until all the Boot Services and Runtime Services are available.
++
++  @param  Arg1                   Undefined
++  @param  Arg2                   Undefined
++  @param  Arg3                   Undefined
++  @param  Arg4                   Undefined
++  @param  Arg5                   Undefined
++
++  @return EFI_NOT_AVAILABLE_YET
++
++**/
++EFI_STATUS
++EFIAPI
++CoreEfiNotAvailableYetArg5 (
++  UINTN  Arg1,
++  UINTN  Arg2,
++  UINTN  Arg3,
++  UINTN  Arg4,
++  UINTN  Arg5
++  )
++{
++  //
++  // This function should never be executed.  If it does, then the architectural protocols
++  // have not been designed correctly.  The CpuBreakpoint () is commented out for now until the
++  // DXE Core and all the Architectural Protocols are complete.
++  //
++
++  return EFI_NOT_AVAILABLE_YET;
++}
++
++/**
++  Calcualte the 32-bit CRC in a EFI table using the service provided by the
++  gRuntime service.
++
++  @param  Hdr                    Pointer to an EFI standard header
++
++**/
++VOID
++CalculateEfiHdrCrc (
++  IN  OUT EFI_TABLE_HEADER  *Hdr
++  )
++{
++  UINT32  Crc;
++
++  Hdr->CRC32 = 0;
++
++  //
++  // If gBS->CalculateCrce32 () == CoreEfiNotAvailableYet () then
++  //  Crc will come back as zero if we set it to zero here
++  //
++  Crc = 0;
++  gBS->CalculateCrc32 ((UINT8 *)Hdr, Hdr->HeaderSize, &Crc);
++  Hdr->CRC32 = Crc;
++}
++
++/**
++  Terminates all boot services.
++
++  @param  ImageHandle            Handle that identifies the exiting image.
++  @param  MapKey                 Key to the latest memory map.
++
++  @retval EFI_SUCCESS            Boot Services terminated
++  @retval EFI_INVALID_PARAMETER  MapKey is incorrect.
++
++**/
++EFI_STATUS
++EFIAPI
++CoreExitBootServices (
++  IN EFI_HANDLE  ImageHandle,
++  IN UINTN       MapKey
++  )
++{
++  EFI_STATUS  Status;
++
++  //
++  // Notify other drivers of their last chance to use boot services
++  // before the memory map is terminated.
++  //
++  if (!mExitBootServicesCalled) {
++    CoreNotifySignalList (&gEfiEventBeforeExitBootServicesGuid);
++    mExitBootServicesCalled = TRUE;
++  }
++
++  //
++  // Disable Timer
++  //
++  gTimer->SetTimerPeriod (gTimer, 0);
++
++  //
++  // Terminate memory services if the MapKey matches
++  //
++  Status = CoreTerminateMemoryMap (MapKey);
++  if (EFI_ERROR (Status)) {
++    //
++    // Notify other drivers that ExitBootServices fail
++    //
++    CoreNotifySignalList (&gEventExitBootServicesFailedGuid);
++    return Status;
++  }
++
++  gMemoryMapTerminated = TRUE;
++
++  //
++  // Notify other drivers that we are exiting boot services.
++  //
++  CoreNotifySignalList (&gEfiEventExitBootServicesGuid);
++
++  //
++  // Report that ExitBootServices() has been called
++  //
++  REPORT_STATUS_CODE (
++    EFI_PROGRESS_CODE,
++    (EFI_SOFTWARE_EFI_BOOT_SERVICE | EFI_SW_BS_PC_EXIT_BOOT_SERVICES)
++    );
++
++  MemoryProtectionExitBootServicesCallback ();
++
++  //
++  // Disable interrupt of Debug timer.
++  //
++  SaveAndSetDebugTimerInterrupt (FALSE);
++
++  //
++  // Disable CPU Interrupts
++  //
++  gCpu->DisableInterrupt (gCpu);
++
++  //
++  // Clear the non-runtime values of the EFI System Table
++  //
++  gDxeCoreST->BootServices        = NULL;
++  gDxeCoreST->ConIn               = NULL;
++  gDxeCoreST->ConsoleInHandle     = NULL;
++  gDxeCoreST->ConOut              = NULL;
++  gDxeCoreST->ConsoleOutHandle    = NULL;
++  gDxeCoreST->StdErr              = NULL;
++  gDxeCoreST->StandardErrorHandle = NULL;
++
++  //
++  // Recompute the 32-bit CRC of the EFI System Table
++  //
++  CalculateEfiHdrCrc (&gDxeCoreST->Hdr);
++
++  //
++  // Zero out the Boot Service Table
++  //
++  ZeroMem (gBS, sizeof (EFI_BOOT_SERVICES));
++  gBS = NULL;
++
++  //
++  // Update the AtRuntime field in Runtiem AP.
++  //
++  gRuntime->AtRuntime = TRUE;
++
++  return Status;
++}
++
++/**
++  Given a compressed source buffer, this function retrieves the size of the
++  uncompressed buffer and the size of the scratch buffer required to decompress
++  the compressed source buffer.
++
++  The GetInfo() function retrieves the size of the uncompressed buffer and the
++  temporary scratch buffer required to decompress the buffer specified by Source
++  and SourceSize. If the size of the uncompressed buffer or the size of the
++  scratch buffer cannot be determined from the compressed data specified by
++  Source and SourceData, then EFI_INVALID_PARAMETER is returned. Otherwise, the
++  size of the uncompressed buffer is returned in DestinationSize, the size of
++  the scratch buffer is returned in ScratchSize, and EFI_SUCCESS is returned.
++  The GetInfo() function does not have scratch buffer available to perform a
++  thorough checking of the validity of the source data. It just retrieves the
++  "Original Size" field from the beginning bytes of the source data and output
++  it as DestinationSize. And ScratchSize is specific to the decompression
++  implementation.
++
++  @param  This               A pointer to the EFI_DECOMPRESS_PROTOCOL instance.
++  @param  Source             The source buffer containing the compressed data.
++  @param  SourceSize         The size, in bytes, of the source buffer.
++  @param  DestinationSize    A pointer to the size, in bytes, of the
++                             uncompressed buffer that will be generated when the
++                             compressed buffer specified by Source and
++                             SourceSize is decompressed.
++  @param  ScratchSize        A pointer to the size, in bytes, of the scratch
++                             buffer that is required to decompress the
++                             compressed buffer specified by Source and
++                             SourceSize.
++
++  @retval EFI_SUCCESS        The size of the uncompressed data was returned in
++                             DestinationSize and the size of the scratch buffer
++                             was returned in ScratchSize.
++  @retval EFI_INVALID_PARAMETER The size of the uncompressed data or the size of
++                                the scratch buffer cannot be determined from the
++                                compressed data specified by Source and
++                                SourceSize.
++
++**/
++EFI_STATUS
++EFIAPI
++DxeMainUefiDecompressGetInfo (
++  IN EFI_DECOMPRESS_PROTOCOL  *This,
++  IN   VOID                   *Source,
++  IN   UINT32                 SourceSize,
++  OUT  UINT32                 *DestinationSize,
++  OUT  UINT32                 *ScratchSize
++  )
++{
++  if ((Source == NULL) || (DestinationSize == NULL) || (ScratchSize == NULL)) {
++    return EFI_INVALID_PARAMETER;
++  }
++
++  return UefiDecompressGetInfo (Source, SourceSize, DestinationSize, ScratchSize);
++}
++
++/**
++  Decompresses a compressed source buffer.
++
++  The Decompress() function extracts decompressed data to its original form.
++  This protocol is designed so that the decompression algorithm can be
++  implemented without using any memory services. As a result, the Decompress()
++  Function is not allowed to call AllocatePool() or AllocatePages() in its
++  implementation. It is the caller's responsibility to allocate and free the
++  Destination and Scratch buffers.
++  If the compressed source data specified by Source and SourceSize is
++  successfully decompressed into Destination, then EFI_SUCCESS is returned. If
++  the compressed source data specified by Source and SourceSize is not in a
++  valid compressed data format, then EFI_INVALID_PARAMETER is returned.
++
++  @param  This                A pointer to the EFI_DECOMPRESS_PROTOCOL instance.
++  @param  Source              The source buffer containing the compressed data.
++  @param  SourceSize          SourceSizeThe size of source data.
++  @param  Destination         On output, the destination buffer that contains
++                              the uncompressed data.
++  @param  DestinationSize     The size of the destination buffer.  The size of
++                              the destination buffer needed is obtained from
++                              EFI_DECOMPRESS_PROTOCOL.GetInfo().
++  @param  Scratch             A temporary scratch buffer that is used to perform
++                              the decompression.
++  @param  ScratchSize         The size of scratch buffer. The size of the
++                              scratch buffer needed is obtained from GetInfo().
++
++  @retval EFI_SUCCESS         Decompression completed successfully, and the
++                              uncompressed buffer is returned in Destination.
++  @retval EFI_INVALID_PARAMETER  The source buffer specified by Source and
++                                 SourceSize is corrupted (not in a valid
++                                 compressed format).
++
++**/
++EFI_STATUS
++EFIAPI
++DxeMainUefiDecompress (
++  IN     EFI_DECOMPRESS_PROTOCOL  *This,
++  IN     VOID                     *Source,
++  IN     UINT32                   SourceSize,
++  IN OUT VOID                     *Destination,
++  IN     UINT32                   DestinationSize,
++  IN OUT VOID                     *Scratch,
++  IN     UINT32                   ScratchSize
++  )
++{
++  EFI_STATUS  Status;
++  UINT32      TestDestinationSize;
++  UINT32      TestScratchSize;
++
++  if ((Source == NULL) || (Destination == NULL) || (Scratch == NULL)) {
++    return EFI_INVALID_PARAMETER;
++  }
++
++  Status = UefiDecompressGetInfo (Source, SourceSize, &TestDestinationSize, &TestScratchSize);
++  if (EFI_ERROR (Status)) {
++    return Status;
++  }
++
++  if ((ScratchSize < TestScratchSize) || (DestinationSize < TestDestinationSize)) {
++    return RETURN_INVALID_PARAMETER;
++  }
++
++  return UefiDecompress (Source, Destination, Scratch);
++}
