@@ -170,6 +170,21 @@ jobs:
             bash ./setup_env.sh -p apt
           fi
 
+      # build_uefi.py 的 stuart_update 会把 Binaries 当成子模块解析；这个目录在本仓库
+      # 已经不是 submodule 了，所以先把它做成一个真实的 git 仓库，让 git 解析成功。
+      - name: prepare Binaries
+        working-directory: uefi-liuqin
+        run: |
+          mkdir -p Binaries
+          if [ ! -d Binaries/.git ]; then
+            git -C Binaries init -q
+            git -C Binaries config user.email ci@local
+            git -C Binaries config user.name ci
+            git -C Binaries add -A .
+            git -C Binaries commit -qm "ci placeholder"
+          fi
+          echo "Binaries is a git repo: $(git -C Binaries rev-parse --is-inside-work-tree 2>/dev/null)"
+
       - name: build
         working-directory: uefi-liuqin
         env:
