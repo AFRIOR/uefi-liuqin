@@ -126,14 +126,23 @@ LiuqinIntfProbeEntry (
   )
 {
   UINT32   V280, V284, V2A0, V2B4, V0AC;
-  BOOLEAN Ok280, Ok284, Ok2A0, Ok2B4, Ok0AC;
   UINT32   Frame1, Frame2;
 
-  Ok0AC = SafeRead (INTF_FRAME_COUNT,  &V0AC);
-  Ok280 = SafeRead (TEAR_INT_CONFIG,   &V280);
-  Ok284 = SafeRead (TEAR_INT_STATUS,   &V284);
-  Ok2A0 = SafeRead (TEAR_LINE_COUNT,   &V2A0);
-  Ok2B4 = SafeRead (TEAR_AUTOREFRESH,  &V2B4);
+  V0AC = 0;
+  V280 = 0;
+  V284 = 0;
+  V2A0 = 0;
+  V2B4 = 0;
+
+  // Keep every read result visible even if one of them is not painted below.
+  if (!SafeRead (INTF_FRAME_COUNT, &V0AC) ||
+      !SafeRead (TEAR_INT_CONFIG,  &V280) ||
+      !SafeRead (TEAR_INT_STATUS,  &V284) ||
+      !SafeRead (TEAR_LINE_COUNT,  &V2A0) ||
+      !SafeRead (TEAR_AUTOREFRESH, &V2B4))
+  {
+    DEBUG ((DEBUG_ERROR, "LiuqinIntfProbe: an offset left the INTF_1 window\n"));
+  }
 
   //
   // Two frame-count samples: if the panel refreshes at ~1 Hz they will usually be equal,
@@ -146,18 +155,18 @@ LiuqinIntfProbeEntry (
   Frame2 = MmioRead32 ((UINTN)(INTF1_BASE + INTF_FRAME_COUNT));
 
   // Row layout: label colour = readable/not, value in white.
-  PaintHex (2400, Ok2B4 ? 0xFF00FFFF : 0xFFFF0000, V2B4, 8);   // autorefresh config
-  PaintHex (2470, 0xFFFFFFFF, V280, 8);                        // tear int config
-  PaintHex (2540, 0xFFFFFFFF, V2A0, 8);                        // tear line count
-  PaintHex (2610, 0xFFFFFFFF, V0AC, 8);                        // frame count (t0)
+  PaintHex (2400, 0xFF00FFFF, V2B4, 8);   // autorefresh config
+  PaintHex (2470, 0xFFFFFFFF, V280, 8);   // tear int config
+  PaintHex (2540, 0xFFFFFFFF, V2A0, 8);   // tear line count
+  PaintHex (2610, 0xFFFFFFFF, V0AC, 8);   // frame count (t0)
   PaintHex (2680, 0xFF00FF00, ((UINT64)Frame2 - Frame1) & 0xFFFF, 4);  // frames in 200 ms
 
   DEBUG ((
     DEBUG_ERROR,
-    "LiuqinIntfProbe: INTF1=0x%lx autorefresh=0x%x tearint=0x%x tearline=0x%x "
+    "LiuqinIntfProbe: INTF1=0x%lx autorefresh=0x%x tearint=0x%x tearline=0x%x status=0x%x "
     "frame=%u->%u (%u frames/200ms)\n",
     (UINT64)INTF1_BASE,
-    V2B4, V280, V2A0, Frame1, Frame2, Frame2 - Frame1
+    V2B4, V280, V2A0, V284, Frame1, Frame2, Frame2 - Frame1
     ));
 
   return EFI_SUCCESS;
