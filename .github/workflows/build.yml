@@ -57,19 +57,22 @@ jobs:
 
       # 只拉构建真正需要的子模块；openssl 自身不再递归
       # 子模块缓存：59 秒的拉取在命中后降到几秒。
-      # Mu_Basecore / openssl / Common 的 pinned commit 写在本仓库的 gitlink 里，
-      # 所以用仓库自身的 SHA 做 key，源码子模块变了才失效。
+      # 只缓存工作树内容，不缓存 .git（缓存里的 gitfile 指向会失效）。
       - name: cache submodules
         id: submod-cache
         uses: actions/cache@v4
         with:
           path: |
-            uefi-liuqin/Mu_Basecore
+            uefi-liuqin/Mu_Basecore/MdePkg
+            uefi-liuqin/Mu_Basecore/MdeModulePkg
+            uefi-liuqin/Mu_Basecore/EmbeddedPkg
+            uefi-liuqin/Mu_Basecore/ArmPkg
+            uefi-liuqin/Mu_Basecore/BaseTools
             uefi-liuqin/Common
             uefi-liuqin/Silicium-ACPI
             uefi-liuqin/Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl
-            uefi-liuqin/Binaries
-            UniXNU
+            UniXNU/drivers
+            UniXNU/package
           key: submod-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             submod-${{ runner.os }}-
@@ -77,10 +80,11 @@ jobs:
       - name: submodules
         working-directory: uefi-liuqin
         run: |
-          # 缓存命中时这些目录已经完整，git submodule update 会是空操作
-          git submodule update --init --depth 1 \
-            Mu_Basecore Common/Mu Common/Mu_OEM_Sample Silicium-ACPI Binaries \
-            Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl 2>/dev/null || true
+          # 缓存命中时这些目录已经完整，git submodule update 是空操作；
+          # Binaries 是 submodule，缓存工作树会让 .git 失效，所以这里总是重新初始化它。
+          rm -rf Binaries
+          git submodule update --init --depth 1 Mu_Basecore Common/Mu Common/Mu_OEM_Sample Silicium-ACPI || true
+          git submodule update --init --depth 1 Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl || true
           git -C Mu_Basecore submodule update --init --depth 1 2>/dev/null || true
           echo "--- 已就位 ---"
           ls Mu_Basecore/MdePkg/Include >/dev/null && echo "Mu_Basecore OK"
@@ -149,18 +153,18 @@ jobs:
             edkbuild-${{ runner.os }}-
 
       # 上游自带的依赖脚本：装 mono-devel / lld / nasm / gcc-aarch64-linux-gnu / clang / llvm 等
-      # apt 缓存命中时大部分包已在，只补缺失的；apt-get update 只在需要时跑
+      # apt 缓存命中时包已装好，只做一次轻量检查；缺任何关键工具才跑 setup_env.sh
       - name: environment
         working-directory: uefi-liuqin
         run: |
-          # 先检查关键工具是否已由缓存提供
-          missing=0
-          for t in clang lld-link nasm iasl dtc mono python3; do
-            command -v "$t" >/dev/null || { echo "缺: $t"; missing=1; }
+          missing=""
+          for t in clang lld-link nasm iasl dtc; do
+            command -v "$t" >/dev/null || missing="$missing $t"
           done
-          if [ "$missing" = 0 ]; then
+          if [ -z "$missing" ]; then
             echo "工具链已由缓存提供，跳过 apt"
           else
+            echo "缺少:$missing —— 运行 setup_env.sh"
             sudo apt-get update -qq
             bash ./setup_env.sh -p apt
           fi
