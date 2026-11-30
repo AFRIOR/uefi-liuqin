@@ -199,9 +199,9 @@ jobs:
         run: |
           fd=$(ls uefi-liuqin/Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/SILICIUM_UEFI.fd)
           size=$(stat -c%s "$fd")
-          limit=$((0x600000))
+          limit=$((0x300000))
           echo "FD: $size bytes, window: $limit bytes"
           if [ "$size" -gt "$limit" ]; then
-            echo "::error::FD $size bytes exceeds the 0x300000 window"
+            echo "::error::FD $size bytes exceeds the 0x300000 window at 0xA7100000"
             exit 1
           fi

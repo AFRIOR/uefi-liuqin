@@ -15,8 +15,14 @@ requires_kernel_header = true
 # UEFI FD Configs
 #
 [uefi_fd]
-base = 0xA7000000
-size = 0x600000
+# Inside the stock 4 MiB "UEFI FD" window at 0xA7000000 from liuqin's
+# uefiplat.cfg (OS3.0.7.0.VMYCNXM): 0xA7000000+0x100000 is FD Reserved and
+# 0xA7400000+0x200000 is UEFI FD Reserved, so the volume itself goes at
+# 0xA7100000 with 3 MiB -- the placement pong, sheng and Document97/uefi-liuqin
+# all use. Placing it at 0xA7000000 with 6 MiB, as this file used to, ran over
+# both reserved regions.
+base = 0xA7100000
+size = 0x300000
 
 #
 # Android Boot Image Kernel Configs
