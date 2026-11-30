@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..fe71d26 100644
+index 3c20568..2586995 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1535 @@
+@@ -1,988 +1,1553 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1657,6 +1657,15 @@ index 3c20568..fe71d26 100644
 +  VOID
 +  )
 +{
++  //
++  // Go through DEBUG as well as the panel. On this board the firmware's own
++  // DEBUG log is rendered to the same framebuffer by FrameBufferSerialPortLib,
++  // which clears the whole buffer on init and then paints its text over
++  // everything drawn directly. Raw writes therefore vanish, while a DEBUG line
++  // stays visible as the newest line of the log.
++  //
++  DEBUG ((DEBUG_ERROR, "LIUQIN: DxeMain entered, patched core is running\n"));
++
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF0000FF);   // blue: DXE core runs
 +  LiuqinStall (3);
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 150, 0xFF808080);                // grey: carrying on
@@ -1683,6 +1692,9 @@ index 3c20568..fe71d26 100644
 +{
 +  EFI_STATUS  Status;
 +  UINTN       Row;
++
++  // The log is the only channel that survives on this board.
++  DEBUG ((DEBUG_ERROR, "LIUQIN: LiuqinInstallConsole start, gDxeCoreST=%p\n", gDxeCoreST));
 +
 +  // Progress strips, top down.
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, 200, 0xFFFFFFFF);   // white: reached
@@ -1722,8 +1734,14 @@ index 3c20568..fe71d26 100644
 +    gDxeCoreST->ConsoleInHandle     = mLiuqinGopHandle;
 +    gDxeCoreST->StandardErrorHandle = mLiuqinGopHandle;
 +    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFF00FF00);
++    DEBUG ((
++      DEBUG_ERROR,
++      "LIUQIN: console installed, handle=%p ConOut=%p ConIn=%p ST=%p\n",
++      mLiuqinGopHandle, gDxeCoreST->ConOut, gDxeCoreST->ConIn, gDxeCoreST
++      ));
 +  } else {
 +    LiuqinFill (0, Row, LIUQIN_FB_WIDTH, 200, 0xFFFF0000);
++    DEBUG ((DEBUG_ERROR, "LIUQIN: gDxeCoreST was NULL, console not published\n"));
 +  }
 +
 +  // Clear the panel and print through our own console, which proves the text
