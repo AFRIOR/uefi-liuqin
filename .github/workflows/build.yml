@@ -58,36 +58,14 @@ jobs:
       # 只拉构建真正需要的子模块；openssl 自身不再递归
       # 子模块缓存：59 秒的拉取在命中后降到几秒。
       # 只缓存工作树内容，不缓存 .git（缓存里的 gitfile 指向会失效）。
-      - name: cache submodules
-        id: submod-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            uefi-liuqin/Mu_Basecore/MdePkg
-            uefi-liuqin/Mu_Basecore/MdeModulePkg
-            uefi-liuqin/Mu_Basecore/EmbeddedPkg
-            uefi-liuqin/Mu_Basecore/ArmPkg
-            uefi-liuqin/Mu_Basecore/BaseTools
-            uefi-liuqin/Common
-            uefi-liuqin/Silicium-ACPI
-            uefi-liuqin/Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl
-            UniXNU/drivers
-            UniXNU/package
-          key: submod-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            submod-${{ runner.os }}-
-
       - name: submodules
         working-directory: uefi-liuqin
         run: |
-          # 缓存命中时这些目录已经完整，git submodule update 是空操作。
-          # Binaries 保持 checkout 出来的 gitlink 状态（不要 rm，否则 stuart_update 会报
-          # "Could not access submodule 'Binaries'"）；真正的模块由下一步的
-          # "checkout liuqin binaries" 放进 Binaries/liuqin。
-          git submodule update --init --depth 1 Mu_Basecore Common/Mu Common/Mu_OEM_Sample Silicium-ACPI || true
-          git submodule update --init --depth 1 Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl || true
-          git -C Mu_Basecore submodule update --init --depth 1 2>/dev/null || true
-          echo "--- 已就位 ---"
+          git submodule update --init --depth 1 \
+            Mu_Basecore Common/Mu Common/Mu_OEM_Sample Silicium-ACPI \
+            Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl
+          git -C Mu_Basecore submodule update --init --depth 1
+          echo "--- ready ---"
           ls Mu_Basecore/MdePkg/Include >/dev/null && echo "Mu_Basecore OK"
           ls Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl/Configure >/dev/null && echo "openssl OK"
 
@@ -170,43 +148,18 @@ jobs:
             bash ./setup_env.sh -p apt
           fi
 
-      # build_uefi.py 的 stuart_update 会把 Binaries 当成子模块解析；这个目录在本仓库
-      # 已经不是 submodule 了，所以先把它做成一个真实的 git 仓库，让 git 解析成功。
-      - name: prepare Binaries
-        working-directory: uefi-liuqin
-        run: |
-          mkdir -p Binaries
-          if [ ! -d Binaries/.git ]; then
-            git -C Binaries init -q
-            git -C Binaries config user.email ci@local
-            git -C Binaries config user.name ci
-            git -C Binaries add -A .
-            git -C Binaries commit -qm "ci placeholder"
-          fi
-          echo "Binaries is a git repo: $(git -C Binaries rev-parse --is-inside-work-tree 2>/dev/null)"
-
       - name: build
         working-directory: uefi-liuqin
         env:
           UNIXNU_ROOT: ${{ github.workspace }}/UniXNU
           CLANGPDB_AARCH64_PREFIX: aarch64-linux-gnu-
         run: |
-          # 增量构建：Build/ 从缓存恢复后，build_uefi.py 只重编改动的模块。
-          # -u（stuart_update）在外部依赖已缓存时很快；保留它以免 Mu-Basetools 缺失。
+          # Build/ is restored from the cache; unchanged modules are not recompiled.
           if [ -d Build ]; then
-            echo "增量构建：Build/ 已从缓存恢复（$(find Build -name '*.obj' 2>/dev/null | wc -l) 个已有目标文件）"
+            echo "incremental: $(find Build -name '*.obj' 2>/dev/null | wc -l) object files restored"
           else
-            echo "全量构建：没有 Build/ 缓存"
+            echo "full build: no Build/ cache"
           fi
-          # 子模块检查：stuart_update 会遍历所有 gitlink，Binaries 必须保持完整
-          if [ -d Build ]; then
-            echo "增量构建：Build/ 已从缓存恢复（$(find Build -name '*.obj' 2>/dev/null | wc -l) 个已有目标文件）"
-          else
-            echo "全量构建：没有 Build/ 缓存"
-          fi
-          # stuart_update 会遍历 .gitmodules 里所有子模块；Binaries 在本仓库是空 gitlink，
-          # 拉不到内容会直接失败。外部依赖（Mu-Basetools/nasm/iasl）已经由 ext-dep 缓存
-          # 提供，所以这次不需要 -u。
           python3 build_uefi.py -d "${{ inputs.device || 'liuqin' }}" \
                                 -r "${{ inputs.release || 'RELEASE' }}" -u
           ls -l Build/${{ inputs.device || 'liuqin' }}Pkg/*/FV/*.fd
