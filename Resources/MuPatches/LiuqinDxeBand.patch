@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..de2362d 100644
+index 3c20568..f1b141f 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1428 @@
+@@ -1,988 +1,1452 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1285,6 +1285,7 @@ index 3c20568..de2362d 100644
 +
 +STATIC UINTN  mLiuqinCurX;
 +STATIC UINTN  mLiuqinCurY;
++STATIC EFI_HANDLE  mLiuqinGopHandle = NULL;
 +
 +STATIC
 +VOID
@@ -1609,9 +1610,17 @@ index 3c20568..de2362d 100644
 +};
 +
 +/**
-+  Install the GOP and the text console, then point the system tables at them.
-+  Called once the event services are up (so gBS/gST are valid) and before the
-+  dispatcher runs, so GraphicsConsoleDxe can attach to the GOP as well.
++  Install the GOP and the text console, then point the system table at them.
++
++  Called once the event services are up and before the dispatcher runs, so
++  GraphicsConsoleDxe can attach to the GOP as well.
++
++  This deliberately uses the DXE Core's own CoreInstallProtocolInterface and
++  gDxeCoreST instead of gBS/gST: those two globals belong to
++  UefiBootServicesTableLib and are not guaranteed to be populated inside the
++  core. A first attempt gated on them and silently did nothing on this board.
++
++  Thin bands (10 rows) at 2790..2840 report each step.
 +**/
 +STATIC
 +VOID
@@ -1620,32 +1629,47 @@ index 3c20568..de2362d 100644
 +  )
 +{
 +  EFI_STATUS  Status;
-+  EFI_HANDLE  Handle;
 +
-+  if ((gBS == NULL) || (gST == NULL)) {
-+    return;
++  DxeBand (2790, 0xFFFFA500);   // orange: the function ran
++
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinGopGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinGop
++             );
++  LiuqinFill (0, 2800, LIUQIN_FB_WIDTH, 10, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinConOutGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinConOut
++             );
++  LiuqinFill (0, 2810, LIUQIN_FB_WIDTH, 10, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  Status = CoreInstallProtocolInterface (
++             &mLiuqinGopHandle,
++             (EFI_GUID *)&mLiuqinConInGuid,
++             EFI_NATIVE_INTERFACE,
++             &mLiuqinConIn
++             );
++  LiuqinFill (0, 2820, LIUQIN_FB_WIDTH, 10, EFI_ERROR (Status) ? 0xFFFF0000 : 0xFF00FF00);
++
++  // Publish the console so the firmware and BDS use it.
++  if (gDxeCoreST != NULL) {
++    gDxeCoreST->ConOut              = &mLiuqinConOut;
++    gDxeCoreST->ConIn               = &mLiuqinConIn;
++    gDxeCoreST->ConsoleOutHandle    = mLiuqinGopHandle;
++    gDxeCoreST->ConsoleInHandle     = mLiuqinGopHandle;
++    gDxeCoreST->StandardErrorHandle = mLiuqinGopHandle;
++    LiuqinFill (0, 2830, LIUQIN_FB_WIDTH, 10, 0xFF00FF00);
++  } else {
++    LiuqinFill (0, 2830, LIUQIN_FB_WIDTH, 10, 0xFFFF0000);
 +  }
 +
-+  Handle = NULL;
-+  Status = gBS->InstallMultipleProtocolInterfaces (
-+                  &Handle,
-+                  (EFI_GUID *)&mLiuqinGopGuid, &mLiuqinGop,
-+                  (EFI_GUID *)&mLiuqinConOutGuid, &mLiuqinConOut,
-+                  (EFI_GUID *)&mLiuqinConInGuid, &mLiuqinConIn,
-+                  NULL
-+                  );
-+  if (EFI_ERROR (Status)) {
-+    DxeBand (2800, 0xFFFF0000);
-+    return;
-+  }
-+
-+  gST->ConOut              = &mLiuqinConOut;
-+  gST->ConIn               = &mLiuqinConIn;
-+  gST->ConsoleOutHandle    = Handle;
-+  gST->ConsoleInHandle     = Handle;
-+  gST->StandardErrorHandle = Handle;
-+
-+  DxeBand (2800, 0xFF00FF00);
++  mLiuqinCurX = 0;
++  mLiuqinCurY = 0;
 +  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN GOP CONSOLE READY\n");
 +}
 +
