@@ -1,8 +1,8 @@
 diff --git a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-index 3c20568..9c4d92b 100644
+index 3c20568..fe71d26 100644
 --- a/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
 +++ b/MdeModulePkg/Core/Dxe/DxeMain/DxeMain.c
-@@ -1,988 +1,1522 @@
+@@ -1,988 +1,1535 @@
 -/** @file
 -  DXE Core Main Entry Point
 -
@@ -1246,7 +1246,7 @@ index 3c20568..9c4d92b 100644
 +// effectively invisible. Scale 10 makes each glyph 80x100, so the message is
 +// legible from any viewing distance.
 +//
-+#define LIUQIN_FONT_SCALE   10
++#define LIUQIN_FONT_SCALE   8
 +#define LIUQIN_COLS         (LIUQIN_FB_WIDTH  / (LIUQIN_FONT_W * LIUQIN_FONT_SCALE))
 +#define LIUQIN_ROWS         (LIUQIN_FB_HEIGHT / (LIUQIN_FONT_H * LIUQIN_FONT_SCALE))
 +
@@ -1728,10 +1728,23 @@ index 3c20568..9c4d92b 100644
 +
 +  // Clear the panel and print through our own console, which proves the text
 +  // path works before BDS is allowed to use it.
++  //
++  // Print at the BOTTOM of the panel. The firmware's own DEBUG log goes to the
++  // same buffer through FrameBufferSerialPortLib (font scale 3 => 18x36 glyphs,
++  // 56 lines, top down), and the DXE probes paint hex readouts around rows
++  // 2100..2680, so anything drawn at the top or middle gets overwritten.
++  // Rows 2700..2880 belong to us.
 +  mLiuqinCurX = 0;
 +  mLiuqinCurY = 0;
 +  LiuqinFill (0, 0, LIUQIN_FB_WIDTH, LIUQIN_FB_HEIGHT, 0xFF000000);
 +  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN OK\nGOP AND CONOUT LIVE\n");
++
++  mLiuqinCurX = 0;
++  mLiuqinCurY = LIUQIN_ROWS - 2;
++  LiuqinFill (0, (LIUQIN_ROWS - 2) * LIUQIN_FONT_H * LIUQIN_FONT_SCALE,
++              LIUQIN_FB_WIDTH, 2 * LIUQIN_FONT_H * LIUQIN_FONT_SCALE, 0xFF000080);
++  mLiuqinConOut.OutputString (&mLiuqinConOut, L"LIUQIN CONSOLE INSTALLED\n");
++  mLiuqinConOut.OutputString (&mLiuqinConOut, L"BDS HAS ConOut NOW\n");
 +
 +  //
 +  // Return, so the DXE dispatcher and then BDS run with a console in place.
