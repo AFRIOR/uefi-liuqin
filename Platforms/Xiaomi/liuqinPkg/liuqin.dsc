@@ -98,8 +98,6 @@
 !endif
 
 
-[PcdsDynamicDefault]
-
 [LibraryClasses]
 !if $(LIUQIN_BOOT_GUARD) == 1
   PlatformSecLib|liuqinPkg/Library/LiuqinPlatformSecLib/LiuqinPlatformSecLib.inf
