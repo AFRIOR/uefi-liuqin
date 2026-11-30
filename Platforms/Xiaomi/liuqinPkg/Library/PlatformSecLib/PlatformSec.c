@@ -4,10 +4,9 @@
 **/
 
 #include <Base.h>
+#include "../MemoryMapLib/LiuqinMemoryMap.h"
 #include <Library/PlatformSecLib.h>
 #include <Library/ArmSmmuDetachLib.h>
-#include "../MemoryMapLib/LiuqinMemoryMap.h"
-
 extern UINT64 gSecEntryArg0;
 
 VOID

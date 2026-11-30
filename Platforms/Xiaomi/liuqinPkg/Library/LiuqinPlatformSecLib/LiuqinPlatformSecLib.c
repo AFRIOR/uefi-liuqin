@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include <Library/PlatformSecLib.h>
+#include "../MemoryMapLib/LiuqinMemoryMap.h"
 #include <Library/ArmSmmuDetachLib.h>
 #include <Library/DebugLib.h>
 #include "../../Include/LiuqinBootGuard.h"
-#include "../MemoryMapLib/LiuqinMemoryMap.h"
-
 extern UINT64 gSecEntryArg0;
 
 VOID
