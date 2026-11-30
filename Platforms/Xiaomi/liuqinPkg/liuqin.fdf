@@ -85,8 +85,8 @@ READ_LOCK_STATUS   = TRUE
 !endif
 
   INF liuqinPkg/Drivers/LiuqinDxeProbeDxe/LiuqinDxeProbeDxe.inf
-  INF liuqinPkg/Drivers/LiuqinDispccDxe/LiuqinDispccDxe.inf
-  INF liuqinPkg/Drivers/LiuqinConsoleDxe/LiuqinConsoleDxe.inf
+# BISECT-OFF LiuqinDispccDxe
+# BISECT-OFF LiuqinConsoleDxe
 !if $(LIUQIN_USB_DEVICE) == 1
   INF liuqinPkg/Drivers/LiuqinUsbDeviceDxe/LiuqinUsbDeviceDxe.inf
 !endif
